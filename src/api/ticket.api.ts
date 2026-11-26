@@ -13,6 +13,7 @@ export const fetchTickets = async (query: TicketQueryDTO): Promise<PaginatedResp
       status: query.status && query.status !== 'all' ? query.status : undefined,
       priority: query.priority && query.priority !== 'all' ? query.priority : undefined,
       category_id: query.category_id && query.category_id !== "all" ? query.category_id : undefined,
+      assignment_role: query.assignment_role,
       user_id: query.user_id,
       search: query.search?.trim() || undefined,
     },

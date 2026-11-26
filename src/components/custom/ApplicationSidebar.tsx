@@ -5,7 +5,6 @@ import {
   LogOut,
   User,
   Shield,
-  Sparkles,
   Sun,
   Moon,
 } from 'lucide-react';
@@ -15,6 +14,7 @@ import { useThemeStore } from '@/store/theme.store';
 import type { AuthUser, UserRole } from '@/types/auth.type';
 import type { NavigationGroup, NavigationItem } from '@/types/navigation.type';
 import { useNavigate, useLocation } from 'react-router-dom';
+import ntcLogo from "@/assets/ntc_logo.png";
 
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -53,8 +53,12 @@ export const ApplicationSidebar: React.FC = () => {
     >
       <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200 dark:border-slate-800/80">
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-linear-to-tr from-blue-600 to-indigo-500 text-white shadow-lg shadow-blue-500/30 shrink-0">
-            <Sparkles className="w-5 h-5" />
+          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 p-2 shrink-0">
+            <img
+              src={ntcLogo}
+              alt="NTC Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
           {!isCollapsed && (
             <span className="font-semibold text-lg text-slate-900 dark:text-white tracking-wide truncate">
@@ -92,8 +96,8 @@ export const ApplicationSidebar: React.FC = () => {
                   onClick={() => navigate(item.url)}
                   title={isCollapsed ? item.title : undefined}
                   className={`relative flex items-center w-full h-11 px-3.5 rounded-lg font-medium text-sm transition-all duration-200 group ${isActive
-                    ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+                      ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
                     } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`}
                 >
                   <Icon
@@ -108,8 +112,8 @@ export const ApplicationSidebar: React.FC = () => {
                   {item.badge && (
                     <span
                       className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white ${isCollapsed
-                        ? 'absolute top-1.5 right-1.5 w-4 h-4 text-[10px]'
-                        : 'ml-auto px-2 py-0.5'
+                          ? 'absolute top-1.5 right-1.5 w-4 h-4 text-[10px]'
+                          : 'ml-auto px-2 py-0.5'
                         }`}
                     >
                       {item.badge}

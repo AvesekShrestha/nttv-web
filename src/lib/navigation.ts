@@ -10,6 +10,9 @@ import {
   Forward,
   AlertTriangle,
   Bell,
+  FileText,
+  Tickets,
+  Store,
 } from "lucide-react";
 
 import type { UserRole } from "../types/auth.type";
@@ -23,6 +26,7 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Tickets", url: "/dashboard/tickets", icon: Ticket },
         { title: "Activity", url: "/dashboard/activity", icon: Activity },
+        { title: "Report", url: "/dashboard/Report", icon: FileText },
         { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
       ],
     },
@@ -67,8 +71,9 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-        { title: "My Tickets", url: "/dashboard/tickets", icon: Ticket },
+        { title: "My Tickets", url: "/dashboard/tickets", icon: Tickets },
         { title: "New Ticket", url: "/dashboard/tickets/new", icon: Ticket },
+        { title: "Tickets Center", url: "/dashboard/tickets/center", icon: Store },
         { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
       ],
     },

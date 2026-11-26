@@ -24,6 +24,7 @@ import UserDetailPage from "./pages/UserDetail";
 import TeamDetailPage from "./pages/TeamDetail";
 import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
+import TicketCenter from "./pages/TicketCenter";
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -62,6 +63,9 @@ function App() {
             <Route path="/dashboard/categories/new" element={<CreateCategoryPage />} />
           </Route>
 
+          <Route element={<ProtectedRoute allowedRoles={["AGENT"]} />}>
+            <Route path="/dashboard/tickets/center" element={<TicketCenter />} />
+          </Route>
         </Route>
       </Route>
 

@@ -39,6 +39,7 @@ export interface TicketQueryDTO {
   priority?: string;
   category_id?: string | null;
   user_id?: string;
+  assignment_role: "responsible" | "backup" | "all";
   search?: string;
 }
 

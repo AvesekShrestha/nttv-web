@@ -22,7 +22,7 @@ export function TicketPage() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
-  const limit = 5;
+  const limit = 10;
 
   const { data: categoriesResponse } = useCategoriesQuery({ limit: 5 });
   const categories = categoriesResponse?.items || [];
@@ -33,7 +33,8 @@ export function TicketPage() {
     status: status !== "all" ? status : undefined,
     priority: priority !== "all" ? priority : undefined,
     category_id: categoryId,
-    user_id: user?.id,
+    user_id: user?.role !== "ADMIN" ? user?.id : undefined,
+    assignment_role: "responsible",
     search: searchQuery || undefined,
   });
 
@@ -67,8 +68,7 @@ export function TicketPage() {
         { label: "All Status", value: "all" },
         { label: "In Process", value: "INPROCESS" },
         { label: "Assigned", value: "ASSIGNED" },
-        { label: "Resolved", value: "RESOLVED" },
-        { label: "Closed", value: "CLOSED" },
+        { label: "Completed", value: "COMPLETED" },
       ],
     },
     {
