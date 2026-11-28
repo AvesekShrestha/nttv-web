@@ -2,19 +2,29 @@ export type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export type TicketStatus =
   | "NEW"
-  | "INPROCESS"
   | "ASSIGNED"
+  | "INPROCESS"
+  | "FORWARDED"
+  | "ESCALATED"
   | "RESOLVED"
   | "CLOSED"
-  | "INPROCESS";
+  | "COMPLETED";
+
+export type TicketActivityType =
+  | "CREATED"
+  | "DISPATCHED"
+  | "ACKNOWLEDGE"
+  | "FORWARDED"
+  | "ESCALATED"
+  | "COMPLETED"
+  | "TERMINATED";
 
 export interface TicketActivityResponseDTO {
   id: string;
-  ticket_id?: string;
-  activity_type?: string;
-  actor_id?: string | null;
-  description?: string;
-  created_at: string;
+  ticket_id: string;
+  activity_type: TicketActivityType | string;
+  actor_id: string | null;
+  created_at: string | null;
 }
 
 export interface TicketResponseDTO {
@@ -39,16 +49,14 @@ export interface TicketQueryDTO {
   priority?: string;
   category_id?: string | null;
   user_id?: string;
-  assignment_role: "responsible" | "backup" | "all";
+  assignment_role?: "responsible" | "backup" | "all";
   search?: string;
-}
-
-export interface PaginatedResponse<T> {
-  items: T[];
-  total: number;
-  page: number;
-  limit: number;
-  total_pages?: number;
+  created_by?: string;
+  ticket_id?: string;
+  acknowledgment_sla_breached?: boolean;
+  resolution_sla_breached?: boolean;
+  sort_by?: "created_at" | "updated_at" | "priority" | "status";
+  sort_order?: "asc" | "desc";
 }
 
 export interface TicketCreateDTO {

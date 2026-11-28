@@ -5,12 +5,10 @@ import {
   Settings,
   Tags,
   UsersRound,
-  Activity,
   PlusCircle,
   Forward,
   AlertTriangle,
   Bell,
-  FileText,
   Tickets,
   Store,
 } from "lucide-react";
@@ -18,16 +16,23 @@ import {
 import type { UserRole } from "../types/auth.type";
 import type { NavigationGroup } from "../types/navigation.type";
 
+/** Route used for the notifications inbox (gets the unread badge). */
+export const NOTIFICATIONS_URL = "/dashboard/notifications";
+
+const preferences: NavigationGroup = {
+  label: "Preferences",
+  items: [{ title: "Settings", url: "/dashboard/settings", icon: Settings }],
+};
+
 export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
-  admin: [
+  ADMIN: [
     {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Tickets", url: "/dashboard/tickets", icon: Ticket },
-        { title: "Activity", url: "/dashboard/activity", icon: Activity },
-        { title: "Report", url: "/dashboard/Report", icon: FileText },
-        { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
+        { title: "New Ticket", url: "/dashboard/tickets/new", icon: PlusCircle },
+        { title: "Notifications", url: NOTIFICATIONS_URL, icon: Bell },
       ],
     },
     {
@@ -38,74 +43,64 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
         { title: "Categories", url: "/dashboard/categories", icon: Tags },
       ],
     },
-    {
-      label: "Preferences",
-      items: [
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
-      ],
-    },
+    preferences,
   ],
 
-  supervisor: [
+  SUPERVISOR: [
     {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Tickets", url: "/dashboard/tickets", icon: Ticket },
-        { title: "Forwarded", url: "/dashboard/forwarded", icon: Forward },
-        { title: "Escalated", url: "/dashboard/escalated", icon: AlertTriangle },
-        { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
+        { title: "Forwarded", url: "/dashboard/tickets?status=FORWARDED", icon: Forward },
+        { title: "Escalated", url: "/dashboard/tickets?status=ESCALATED", icon: AlertTriangle },
+        { title: "Notifications", url: NOTIFICATIONS_URL, icon: Bell },
       ],
     },
     {
       label: "Management",
-      items: [
-        { title: "Teams", url: "/dashboard/teams", icon: UsersRound },
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
-      ],
+      items: [{ title: "Teams", url: "/dashboard/teams", icon: UsersRound }],
     },
+    preferences,
   ],
 
-  agent: [
+  AGENT: [
     {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "My Tickets", url: "/dashboard/tickets", icon: Tickets },
+        { title: "Ticket Center", url: "/dashboard/tickets/center", icon: Store },
         { title: "New Ticket", url: "/dashboard/tickets/new", icon: Ticket },
-        { title: "Tickets Center", url: "/dashboard/tickets/center", icon: Store },
-        { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
+        { title: "Notifications", url: NOTIFICATIONS_URL, icon: Bell },
       ],
     },
+    preferences,
   ],
 
-  staff: [
+  STAFF: [
     {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Create Ticket", url: "/dashboard/tickets/new", icon: PlusCircle },
         { title: "My Tickets", url: "/dashboard/tickets", icon: Ticket },
-        { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
+        { title: "Notifications", url: NOTIFICATIONS_URL, icon: Bell },
       ],
     },
-    {
-      label: "Preferences",
-      items: [
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
-      ],
-    },
+    preferences,
   ],
 
-  customer: [
+  CUSTOMER: [
     {
       label: "Workspace",
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Create Ticket", url: "/dashboard/tickets/new", icon: PlusCircle },
         { title: "My Tickets", url: "/dashboard/tickets", icon: Ticket },
-        { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
+        { title: "Notifications", url: NOTIFICATIONS_URL, icon: Bell },
       ],
     },
+    preferences,
   ],
 };

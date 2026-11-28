@@ -8,6 +8,9 @@ import type {
 
 import { authService } from "../api/auth.api";
 import { fetchCurrentUser } from "@/api/user.api";
+import { refreshAccessToken } from "@/lib/axios";
+import { getErrorCode } from "@/lib/errors";
+import { queryClient } from "@/lib/queryClient";
 
 interface AuthState {
   user: AuthUser | null;
@@ -29,6 +32,15 @@ interface AuthState {
 
 let initializationPromise: Promise<void> | null = null;
 
+/**
+ * Uses the httpOnly refresh-token cookie to obtain a fresh access token and
+ * loads the current user. Throws if there is no valid session.
+ */
+async function restoreSession(): Promise<AuthUser> {
+  await refreshAccessToken();
+  return fetchCurrentUser();
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
@@ -41,14 +53,36 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true });
 
     try {
-      const response = await authService.login(credentials);
+      try {
+        const response = await authService.login(credentials);
 
-      set({
-        user: response.user,
-        accessToken: response.access_token,
-        isAuthenticated: true,
-        initialized: true,
-      });
+        set({
+          user: response.user,
+          accessToken: response.access_token,
+          isAuthenticated: true,
+          initialized: true,
+        });
+      } catch (error) {
+        // The auth service allows a single active session per user. If this
+        // browser still holds a valid refresh cookie, resume that session
+        // instead of failing.
+        if (getErrorCode(error) !== "ALREADY_LOGGED_IN") throw error;
+
+        let user: AuthUser;
+        try {
+          user = await restoreSession();
+        } catch {
+          set({ accessToken: null });
+          throw error;
+        }
+
+        if (user.email.toLowerCase() !== credentials.email.trim().toLowerCase()) {
+          set({ accessToken: null });
+          throw error;
+        }
+
+        set({ user, isAuthenticated: true, initialized: true });
+      }
     } finally {
       set({ isLoading: false });
     }
@@ -66,7 +100,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     try {
-      await authService.logout();
+      if (get().accessToken) {
+        await authService.logout();
+      }
+    } catch {
+      // Even if the server call fails, clear the local session.
     } finally {
       set({
         user: null,
@@ -74,6 +112,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: false,
         initialized: true,
       });
+      queryClient.clear();
     }
   },
 
@@ -88,26 +127,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ isLoading: true });
 
       try {
-        const response = await authService.refresh();
-
-        set({
-          accessToken: response.access_token,
-        });
-
-        const user = await fetchCurrentUser()
+        const user = await restoreSession();
 
         set({
           user,
           isAuthenticated: true,
         });
-      } catch (error) {
+      } catch {
+        // No valid session: the user simply needs to log in.
         set({
           user: null,
           accessToken: null,
           isAuthenticated: false,
         });
-
-        throw error;
       } finally {
         set({
           isLoading: false,
@@ -133,5 +165,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       accessToken: null,
       isAuthenticated: false,
     });
+    queryClient.clear();
   },
 }));

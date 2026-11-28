@@ -1,9 +1,9 @@
 export type UserRole =
-  | "admin"
-  | "supervisor"
-  | "agent"
-  | "staff"
-  | "customer";
+  | "ADMIN"
+  | "SUPERVISOR"
+  | "AGENT"
+  | "STAFF"
+  | "CUSTOMER";
 
 export interface AuthUser {
   id: string;
@@ -12,8 +12,9 @@ export interface AuthUser {
   role: string;
   level: string | null;
   is_active: boolean;
-  created_at: string;
-  updated_at: string;
+  is_verified?: boolean;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface LoginCredentials {
@@ -30,4 +31,9 @@ export interface RegisterCredentials {
 export interface AuthResponse {
   access_token: string;
   user: AuthUser;
+}
+
+export interface OtpVerifyPayload {
+  email: string;
+  otp: string;
 }

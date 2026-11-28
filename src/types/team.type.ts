@@ -19,6 +19,7 @@ export interface TeamUpdateDTO {
   description?: string | null;
   category_id?: string | null;
   level?: TeamLevel | null;
+  is_active?: boolean;
 }
 
 export interface TeamResponseDTO {

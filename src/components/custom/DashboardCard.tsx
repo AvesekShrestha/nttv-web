@@ -1,27 +1,43 @@
 import type { LucideIcon } from "lucide-react";
 
+export type StatTone = "blue" | "red" | "amber" | "green" | "slate";
+
+const TONE_BORDER: Record<StatTone, string> = {
+  blue: "border-t-ntc-700",
+  red: "border-t-ntc-red",
+  amber: "border-t-amber-500",
+  green: "border-t-emerald-600",
+  slate: "border-t-slate-400",
+};
+
 interface DashboardCardProps {
   title: string;
   value: number | string;
   icon: LucideIcon;
+  tone?: StatTone;
+  loading?: boolean;
+  onClick?: () => void;
 }
 
-const DashboardCard = ({ title, value, icon: Icon }: DashboardCardProps) => {
+/** Flat corporate statistic panel: coloured top rule, uppercase label, figure. */
+const DashboardCard = ({ title, value, icon: Icon, tone = "blue", loading = false, onClick }: DashboardCardProps) => {
+  const Wrapper = onClick ? "button" : "div";
   return (
-    <div className="w-full bg-white dark:bg-slate-900/90 backdrop-blur-md p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl flex items-center justify-between transition-all duration-200 hover:border-slate-300 dark:hover:border-slate-700 group">
-      <div>
-        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-          {title}
-        </p>
-        <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1.5 tracking-tight">
-          {value}
-        </h3>
+    <Wrapper
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={`w-full text-left bg-white border border-line border-t-[3px] ${TONE_BORDER[tone]} rounded px-4 py-3.5 ${
+        onClick ? "cursor-pointer hover:bg-ntc-50/60 transition-colors" : ""
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">{title}</p>
+        <Icon className="w-4 h-4 text-ntc-600 shrink-0" />
       </div>
-
-      <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-500/20 shadow-inner group-hover:scale-105 transition-transform duration-200">
-        <Icon className="w-6 h-6" />
-      </div>
-    </div>
+      <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums truncate">
+        {loading ? <span className="inline-block h-7 w-12 bg-slate-100 rounded-sm animate-pulse" /> : value}
+      </p>
+    </Wrapper>
   );
 };
 

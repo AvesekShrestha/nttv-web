@@ -8,6 +8,7 @@ import { DashboardLayout } from "./layouts/DashboardLayout";
 
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { VerifyOtpPage } from "./pages/VerifyOtpPage";
 import { DashboardRouter } from "./pages/DashboardPage";
 import { NotFoundPage } from "./pages/NotfoundPage";
 import TicketPage from "./pages/TicketPage";
@@ -25,6 +26,8 @@ import TeamDetailPage from "./pages/TeamDetail";
 import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
 import TicketCenter from "./pages/TicketCenter";
+import NotificationsPage from "./pages/NotificationsPage";
+import SettingsPage from "./pages/SettingsPage";
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -42,20 +45,30 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
+      {/* Reachable whether or not the user is signed in */}
+      <Route path="/verify-otp" element={<VerifyOtpPage />} />
+
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
 
           <Route path="/dashboard" element={<DashboardRouter />} />
           <Route path="/dashboard/tickets" element={<TicketPage />} />
-          <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           <Route path="/dashboard/tickets/:id" element={<TicketDetail />} />
+          <Route path="/dashboard/notifications" element={<NotificationsPage />} />
+          <Route path="/dashboard/settings" element={<SettingsPage />} />
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
-          <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
           <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
 
+          <Route element={<ProtectedRoute allowedRoles={["ADMIN", "AGENT", "STAFF", "CUSTOMER"]} />}>
+            <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={["ADMIN", "SUPERVISOR"]} />}>
+            <Route path="/dashboard/teams" element={<TeamPage />} />
+            <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
+          </Route>
 
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-            <Route path="/dashboard/teams" element={<TeamPage />} />
             <Route path="/dashboard/categories" element={<CategoryPage />} />
             <Route path="/dashboard/users" element={<UserPage />} />
             <Route path="/dashboard/users/new" element={<CreateUserPage />} />
