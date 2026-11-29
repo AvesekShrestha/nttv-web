@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { ErrorAlert } from "@/components/custom/ErrorAlert";
+import { RowActions } from "@/components/custom/admin/RowActions";
+import { useUpdateCategoryMutation } from "@/api/category.api";
 import { useNavigate } from "react-router-dom";
 import type { FilterConfig } from "@/components/custom/Searchbar";
 import Searchbar from "@/components/custom/Searchbar";
@@ -63,29 +66,31 @@ export function CategoryPage() {
     total: totalCount,
   };
 
+  const statusMutation = useUpdateCategoryMutation();
+
   const columns: Column<CategoryResponseDTO>[] = [
     {
       header: "Category ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono font-medium text-slate-900",
     },
     {
       header: "Category Name",
       accessorKey: "name",
-      className: "font-medium text-slate-800 dark:text-slate-200",
+      className: "font-medium text-slate-800",
     },
     {
       header: "Description",
       accessorKey: "description",
-      className: "text-slate-600 dark:text-slate-400 max-w-xs truncate",
+      className: "text-slate-600 max-w-xs truncate",
     },
     {
       header: "Status",
       cell: (category) => (
         <span
           className={`inline-flex items-center gap-2 text-xs font-medium ${category.is_active
-            ? "text-emerald-600 dark:text-emerald-400"
-            : "text-slate-500 dark:text-slate-400"
+            ? "text-emerald-600"
+            : "text-slate-500"
             }`}
         >
           <span
@@ -99,21 +104,37 @@ export function CategoryPage() {
     {
       header: "Created Date",
       cell: (category) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
+        <span className="text-slate-500 text-xs font-mono">
           {category.created_at ? new Date(category.created_at).toLocaleDateString() : "N/A"}
         </span>
+      ),
+    },
+    {
+      header: "Actions",
+      className: "text-right",
+      cell: (category) => (
+        <RowActions
+          active={category.is_active}
+          onManage={() => navigate(`/dashboard/categories/${category.id}`)}
+          onToggle={() => {
+            if (category.is_active && !window.confirm(`Deactivate category "${category.name}"?`)) return;
+            statusMutation.mutate({ id: category.id, payload: { is_active: !category.is_active } });
+          }}
+          toggling={statusMutation.isPending && statusMutation.variables?.id === category.id}
+          hideToggle={false}
+        />
       ),
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="p-6 lg:p-8 space-y-6 text-slate-900 transition-colors">
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-        <h1 className="text-2xl font-bold tracking-tight">Categories Management</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b-2 border-ntc-700">
+        <h1 className="text-xl font-bold text-ntc-800">Categories Management</h1>
         <Button
           onClick={() => navigate("/dashboard/categories/new")}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
+          className="gap-2 bg-ntc-700 hover:bg-ntc-800 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
         >
           <PlusCircle className="w-4 h-4" />
           Add New Category
@@ -129,25 +150,24 @@ export function CategoryPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
-        <Searchbar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPage(1);
-          }}
-          searchPlaceholder="Search categories by name, ID, or description..."
-          filters={filters}
-        />
-      </div>
+      <Searchbar
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search categories by name, ID, or description..."
+        filters={filters}
+      />
 
       {/* Data Table */}
+      <ErrorAlert error={statusMutation.error} fallback="Failed to change the status." />
+
       <DataTable<CategoryResponseDTO>
         columns={columns}
         data={filteredCategories}
         pagination={paginationData}
         onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(category) => navigate(`/dashboard/categories/${category.id}`)}
         getRowId={(category) => category.id}
         isLoading={isLoading}
         emptyMessage="No categories found matching your criteria"

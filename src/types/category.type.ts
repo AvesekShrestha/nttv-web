@@ -15,11 +15,13 @@ export interface CategoryCreateDTO {
 export interface CategoryUpdateDTO {
   name?: string | null;
   description?: string | null;
+  is_active?: boolean;
 }
 
 export interface CategoryQueryDTO {
   page?: number;
   limit?: number;
+  is_active?: boolean;
   search?: string;
 }
 

@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { useAuthStore } from "../../store/auth.store";
 import { Spinner } from "../ui/spinner";
+import { hasRole } from "@/lib/roles";
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -58,11 +59,8 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   // Authorization check.
-  if (
-    allowedRoles?.length &&
-    !allowedRoles.includes(user.role)
-  ) {
-    return <Navigate to="/unauthorized" replace />;
+  if (allowedRoles && allowedRoles.length > 0 && !hasRole(user?.role, allowedRoles)) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <Outlet />;

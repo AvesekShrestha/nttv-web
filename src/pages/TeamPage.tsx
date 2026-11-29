@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { ErrorAlert } from "@/components/custom/ErrorAlert";
+import { RowActions } from "@/components/custom/admin/RowActions";
+import { useUpdateTeamMutation } from "@/api/team.api";
 import { useNavigate } from "react-router-dom";
 import type { FilterConfig } from "@/components/custom/Searchbar";
 import Searchbar from "@/components/custom/Searchbar";
@@ -22,7 +25,7 @@ export function TeamPage() {
   const [page, setPage] = useState(1);
   const limit = 10;
 
-  const { data: categoriesResponse } = useCategoriesQuery({ limit: 5 });
+  const { data: categoriesResponse } = useCategoriesQuery({ page: 1, limit: 100 });
   const categories = categoriesResponse?.items || [];
 
   const queryParams: TeamQueryDTO = {
@@ -94,21 +97,23 @@ export function TeamPage() {
     total: totalCount,
   };
 
+  const statusMutation = useUpdateTeamMutation();
+
   const columns: Column<TeamDetailResponseDTO>[] = [
     {
       header: "Team ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono font-medium text-slate-900",
     },
     {
       header: "Team Name",
       accessorKey: "name",
-      className: "font-medium text-slate-800 dark:text-slate-200",
+      className: "font-medium text-slate-800",
     },
     {
       header: "Level",
       cell: (team) => (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-mono">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-ntc-50 text-ntc-600 font-mono">
           <Layers className="w-3.5 h-3.5" />
           {team.level}
         </span>
@@ -119,7 +124,7 @@ export function TeamPage() {
       cell: (team) => {
         const activeMembersCount = team.members?.filter((m) => m.is_active).length || 0;
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-700">
             <Users className="w-3.5 h-3.5 text-slate-400" />
             {activeMembersCount} {activeMembersCount === 1 ? "Member" : "Members"}
           </span>
@@ -129,15 +134,15 @@ export function TeamPage() {
     {
       header: "Category ID",
       accessorKey: "category_id",
-      className: "text-slate-500 dark:text-slate-400 font-mono text-xs",
+      className: "text-slate-500 font-mono text-xs",
     },
     {
       header: "Status",
       cell: (team) => (
         <span
           className={`inline-flex items-center gap-2 text-xs font-medium ${team.is_active
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-slate-500 dark:text-slate-400"
+              ? "text-emerald-600"
+              : "text-slate-500"
             }`}
         >
           <span
@@ -151,22 +156,38 @@ export function TeamPage() {
     {
       header: "Created Date",
       cell: (team) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
+        <span className="text-slate-500 text-xs font-mono">
           {team.created_at ? new Date(team.created_at).toLocaleDateString() : "N/A"}
         </span>
+      ),
+    },
+    {
+      header: "Actions",
+      className: "text-right",
+      cell: (team) => (
+        <RowActions
+          active={team.is_active}
+          onManage={() => navigate(`/dashboard/teams/${team.id}`)}
+          onToggle={() => {
+            if (team.is_active && !window.confirm(`Deactivate team "${team.name}"?`)) return;
+            statusMutation.mutate({ id: team.id, payload: { is_active: !team.is_active } });
+          }}
+          toggling={statusMutation.isPending && statusMutation.variables?.id === team.id}
+          hideToggle={false}
+        />
       ),
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="p-6 lg:p-8 space-y-6 text-slate-900 transition-colors">
 
       {/* Streamlined Header: Title & Action Button on the same row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-        <h1 className="text-2xl font-bold tracking-tight">Teams Management</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b-2 border-ntc-700">
+        <h1 className="text-xl font-bold text-ntc-800">Teams Management</h1>
         <Button
           onClick={() => navigate("/dashboard/teams/new")}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
+          className="gap-2 bg-ntc-700 hover:bg-ntc-800 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
         >
           <UserPlus className="w-4 h-4" />
           Add New Team
@@ -182,25 +203,24 @@ export function TeamPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
-        <Searchbar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPage(1);
-          }}
-          searchPlaceholder="Search teams by name, ID, or description..."
-          filters={filters}
-        />
-      </div>
+      <Searchbar
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search teams by name, ID, or description..."
+        filters={filters}
+      />
 
       {/* Data Table */}
+      <ErrorAlert error={statusMutation.error} fallback="Failed to change the status." />
+
       <DataTable<TeamDetailResponseDTO>
         columns={columns}
         data={teams}
         pagination={paginationData}
         onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(team) => navigate(`/dashboard/teams/${team.id}`)}
         getRowId={(team) => team.id}
         isLoading={isLoading}
         emptyMessage="No teams found matching your criteria"

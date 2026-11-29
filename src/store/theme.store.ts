@@ -13,7 +13,7 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: 'dark', // Defaults to your dark blue theme
+      theme: 'light', // Corporate light theme (dark mode retired)
       toggleTheme: () => {
         const newTheme = get().theme === 'dark' ? 'light' : 'dark';
         set({ theme: newTheme });
@@ -24,7 +24,9 @@ export const useThemeStore = create<ThemeState>()(
         applyThemeClass(theme);
       },
       initializeTheme: () => {
-        applyThemeClass(get().theme);
+        // The NTC corporate design is light-only; clear any persisted dark preference.
+        set({ theme: 'light' });
+        applyThemeClass('light');
       },
     }),
     {

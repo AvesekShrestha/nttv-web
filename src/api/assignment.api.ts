@@ -13,7 +13,7 @@ export const fetchAssignmentById = async (assignmentId: string): Promise<Assignm
 };
 
 export const fetchAssignments = async (query?: AssignmentQueryDTO): Promise<PaginatedResponse<AssignmentResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<AssignmentResponseDTO>>(`/assignment`, {
+  const response = await api.get<PaginatedResponse<AssignmentResponseDTO>>(`/assignment/`, {
     params: {
       page: query?.page,
       limit: query?.limit,

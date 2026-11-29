@@ -1,75 +1,57 @@
-# React + TypeScript + Vite
+# NTTV Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite + Tailwind CSS frontend for the NTTV ticketing system
+([nttv_api](https://github.com/AvesekShrestha/nttv_api)).
 
-Currently, two official plugins are available:
+## Backend services
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Service        | Branch                 | Default port | Paths handled under `/api/v1`             |
+| -------------- | ---------------------- | ------------ | ----------------------------------------- |
+| authentication | `feature/ticket`       | 8002         | `/auth`, `/user`, `/team`, `/category`    |
+| ticket         | `feature/ticket`       | 8001         | `/ticket`, `/assignment`                  |
+| notification   | `feature/notification` | 8000         | `/notifications` (REST + websocket `/ws`) |
 
-## React Compiler
+The `analytics` service is still an empty stub on the backend, so the dashboards
+compute their figures from the ticket/user/team/category APIs.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The ticket service's `ORGANIZATION_SERVICE_URL` must point at the authentication
+service (e.g. `http://localhost:8002`).
 
-## Expanding the ESLint configuration
+## Running locally
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+pnpm install
+cp .env.example .env   # optional: only needed to change service ports
+pnpm dev               # http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+In development the browser only talks to `http://localhost:5173`. The Vite dev
+server proxies each `/api/v1/*` path to the right microservice (see
+`vite.config.ts`), so there are no CORS or refresh-cookie path problems.
+Service locations are configured with `AUTH_SERVICE_URL`, `TICKET_SERVICE_URL`
+and `NOTIFICATION_SERVICE_URL` in `.env`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+> **Port 8000 conflict:** if another program (e.g. Splunk) already uses port
+> 8000, start the notification service on a free port
+> (`uv run uvicorn src.main:app --reload --port 8003`) and set
+> `NOTIFICATION_SERVICE_URL=http://localhost:8003` in `.env`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+To call the services directly instead (e.g. behind a gateway in production), set
+`VITE_AUTH_API_URL`, `VITE_TICKET_API_URL`, `VITE_NOTIFICATION_API_URL` and
+`VITE_NOTIFICATION_WS_URL` (see `.env.example`).
 
-```
+## Features by role
+
+- **Customer / Staff:** register (with email OTP verification), create tickets,
+  track their own tickets.
+- **Agent:** Ticket Center (team queue), acknowledge to claim, forward to a
+  same-level team, escalate to a higher-level team, complete.
+- **Supervisor:** organisation-wide ticket overview, forwarded/escalated views, teams.
+- **Admin:** everything above plus users, teams (members) and categories management.
+- **Everyone:** realtime notification inbox (websocket), unread badge and toasts.
+
+## Scripts
+
+- `pnpm dev`: start the dev server
+- `pnpm build`: type-check and build for production
+- `pnpm lint`: run ESLint

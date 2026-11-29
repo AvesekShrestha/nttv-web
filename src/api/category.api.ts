@@ -15,6 +15,7 @@ export const fetchCategories = async (
     params: {
       page: query.page,
       limit: query.limit,
+      is_active: query.is_active,
       search: query.search?.trim() || undefined,
     },
   });
@@ -39,6 +40,7 @@ export const useCategoryDetailQuery = (id: string) => {
     queryKey: ['category', id],
     queryFn: () => fetchCategoryById(id),
     enabled: !!id,
+    staleTime: 5 * 60_000,
   });
 };
 
