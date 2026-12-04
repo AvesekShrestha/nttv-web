@@ -22,7 +22,7 @@ export function TicketPage() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 5;
 
   const { data: categoriesResponse } = useCategoriesQuery({ limit: 5 });
   const categories = categoriesResponse?.items || [];
@@ -33,10 +33,13 @@ export function TicketPage() {
     status: status !== "all" ? status : undefined,
     priority: priority !== "all" ? priority : undefined,
     category_id: categoryId,
-    user_id: user?.role !== "ADMIN" ? user?.id : undefined,
-    assignment_role: "responsible",
-    search: searchQuery || undefined,
-  });
+    created_by:
+      user?.role?.toUpperCase() !== "ADMIN"
+        ? user?.id
+        : undefined,
+    assignment_role: "all",
+        search: searchQuery || undefined,
+      });
 
   const tickets = response?.items || [];
   const totalCount = response?.total || 0;

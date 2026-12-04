@@ -20,7 +20,7 @@ export function TeamPage() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 5;
 
   const { data: categoriesResponse } = useCategoriesQuery({ limit: 5 });
   const categories = categoriesResponse?.items || [];

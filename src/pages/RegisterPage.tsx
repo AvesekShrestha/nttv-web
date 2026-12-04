@@ -21,8 +21,18 @@ export function RegisterPage() {
     setError("");
 
     try {
-      await register({ username, email, password });
-      navigate("/dashboard", { replace: true });
+      const registeredEmail = email.trim();
+      
+      await register({
+        username: username.trim(),
+        email: registeredEmail,
+        password,
+      });
+      
+      navigate("/verify-otp", {
+        replace: true,
+        state: { email: registeredEmail },
+      });
     } catch {
       setError("Registration failed. Please check your details and try again.");
     }

@@ -11,10 +11,13 @@ import {
 import { navigationConfig } from '@/lib/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { useThemeStore } from '@/store/theme.store';
+import { useUnreadCount } from '@/hooks/use-unread-count';
 import type { AuthUser, UserRole } from '@/types/auth.type';
 import type { NavigationGroup, NavigationItem } from '@/types/navigation.type';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ntcLogo from "@/assets/ntc_logo.png";
+
+const NOTIFICATIONS_URL = '/dashboard/notifications';
 
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -24,6 +27,7 @@ export const ApplicationSidebar: React.FC = () => {
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
   const { theme, toggleTheme } = useThemeStore();
+  const { data: unreadCount } = useUnreadCount();
 
   const userRole: UserRole = (user?.role?.toLowerCase() as UserRole) || 'customer';
   const navigationGroups: NavigationGroup[] = navigationConfig[userRole] || navigationConfig.customer;
@@ -90,6 +94,20 @@ export const ApplicationSidebar: React.FC = () => {
               const Icon = item.icon;
               const isActive = currentPath === item.url;
 
+              // The Notifications item shows the live unread count;
+              // every other item keeps its static badge from navigation.ts.
+              const badge: string | number | undefined =
+                item.url === NOTIFICATIONS_URL
+                  ? unreadCount || undefined
+                  : (item.badge as string | number | undefined);
+
+              const badgeText =
+                typeof badge === 'number'
+                  ? badge > (isCollapsed ? 9 : 99)
+                    ? isCollapsed ? '9+' : '99+'
+                    : badge
+                  : badge;
+
               return (
                 <button
                   key={item.url}
@@ -109,14 +127,17 @@ export const ApplicationSidebar: React.FC = () => {
                     <span className="ml-3 truncate">{item.title}</span>
                   )}
 
-                  {item.badge && (
+                  {badge && (
                     <span
-                      className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white ${isCollapsed
+                      className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white tabular-nums ${isCollapsed
                           ? 'absolute top-1.5 right-1.5 w-4 h-4 text-[10px]'
                           : 'ml-auto px-2 py-0.5'
                         }`}
                     >
-                      {item.badge}
+                      <span aria-hidden="true">{badgeText}</span>
+                      {typeof badge === 'number' && (
+                        <span className="sr-only">{badge} unread</span>
+                      )}
                     </span>
                   )}
                 </button>
