@@ -27,6 +27,7 @@ import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
 import TicketCenter from "./pages/TicketCenter";
 import NotificationsPage from "./pages/NotificationsPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -56,6 +57,7 @@ function App() {
           <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
           <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
           <Route path="/dashboard/notifications" element={<NotificationsPage />} />
+          <Route path="/dashboard/profile" element={<ProfilePage />} />
 
 
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
