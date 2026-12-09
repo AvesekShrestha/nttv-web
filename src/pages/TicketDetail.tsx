@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   useTicketDetailQuery,
@@ -11,6 +11,8 @@ import {
   useAssignmentDetailQuery,
   useClaimEligibilityQuery
 } from "@/api/assignment.api";
+import { useCategoriesQuery } from "@/api/category.api";
+import { useUsersQuery } from "@/api/user.api";
 import { useAuthStore } from "@/store/auth.store";
 import {
   ArrowLeft,
@@ -43,6 +45,25 @@ export default function TicketDetail() {
     isLoading: isTicketLoading,
     isError: isTicketError
   } = useTicketDetailQuery(id || "");
+
+  const { data: categoriesResponse } = useCategoriesQuery({ page: 1, limit: 100 });
+  const { data: usersResponse } = useUsersQuery({ page: 1, limit: 100 });
+
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const category of categoriesResponse?.items ?? []) {
+      map.set(category.id, category.name);
+    }
+    return map;
+  }, [categoriesResponse]);
+
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const user of usersResponse?.items ?? []) {
+      map.set(user.id, user.username);
+    }
+    return map;
+  }, [usersResponse]);
 
   const assignmentId = ticket?.current_assignment_id ?? undefined;
 
@@ -91,6 +112,8 @@ export default function TicketDetail() {
   }
 
   const activities = ticket.activities ?? [];
+  const categoryName = categoryNameMap.get(ticket.category_id) ?? ticket.category_id;
+  const createdByName = userNameMap.get(ticket.created_by) ?? ticket.created_by;
 
   const canClaim = eligibility?.can_claim ?? false;
   const isResponsibleAgent = assignment?.responsible_agent_id === currentUser?.id;
@@ -177,7 +200,7 @@ export default function TicketDetail() {
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <DashboardCard title="Status" value={ticket.status} icon={Activity} />
           <DashboardCard title="Priority" value={ticket.priority} icon={ShieldAlert} />
-          <DashboardCard title="Category ID" value={ticket.category_id} icon={Tag} />
+          <DashboardCard title="Category" value={categoryName} icon={Tag} />
         </section>
 
         {/* Dedicated Action Center Block */}
@@ -278,7 +301,7 @@ export default function TicketDetail() {
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-            <div>Created By: <span className="text-slate-800 dark:text-slate-200">{ticket.created_by}</span></div>
+            <div>Created By: <span className="text-slate-800 dark:text-slate-200">{createdByName}</span></div>
             <div>Assignment ID: <span className="text-slate-800 dark:text-slate-200">{ticket.current_assignment_id || "Unassigned"}</span></div>
             <div>Assignment Type: <span className="text-slate-800 dark:text-slate-200">{assignment?.assignment_type || "N/A"}</span></div>
           </div>
@@ -297,27 +320,33 @@ export default function TicketDetail() {
                 No recorded activities for this ticket yet.
               </div>
             ) : (
-              activities.map((activity, index) => (
-                <div key={activity.id || index} className="relative flex flex-col gap-1.5">
-                  <span className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 bg-indigo-500" />
+              activities.map((activity, index) => {
+                const actorName = activity.actor_id
+                  ? userNameMap.get(activity.actor_id) ?? activity.actor_id
+                  : null;
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                      {activity.activity_type || "ACTIVITY"}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                      {activity.created_at ? new Date(activity.created_at).toLocaleString() : "N/A"}
-                    </span>
+                return (
+                  <div key={activity.id || index} className="relative flex flex-col gap-1.5">
+                    <span className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 bg-indigo-500" />
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
+                        {activity.activity_type || "ACTIVITY"}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                        {activity.created_at ? new Date(activity.created_at).toLocaleString() : "N/A"}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {activity.description || "Action performed by actor:"}
+                      {actorName && (
+                        <span className="font-mono text-slate-800 dark:text-slate-200 ml-1">{actorName}</span>
+                      )}
+                    </p>
                   </div>
-
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {activity.description || `Action performed by actor: `}
-                    {activity.actor_id && (
-                      <span className="font-mono text-slate-800 dark:text-slate-200 ml-1">{activity.actor_id}</span>
-                    )}
-                  </p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>

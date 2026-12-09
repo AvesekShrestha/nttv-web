@@ -5,7 +5,6 @@ import {
   Settings,
   Tags,
   UsersRound,
-  Activity,
   PlusCircle,
   Forward,
   AlertTriangle,
@@ -25,8 +24,8 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
       items: [
         { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
         { title: "Tickets", url: "/dashboard/tickets", icon: Ticket },
-        { title: "Activity", url: "/dashboard/activity", icon: Activity },
-        { title: "Report", url: "/dashboard/Report", icon: FileText },
+        { title: "Activities", url: "/dashboard/activities", icon: Ticket },
+        { title: "Report", url: "/dashboard/report", icon: FileText },
         { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
       ],
     },

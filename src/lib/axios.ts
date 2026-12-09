@@ -8,7 +8,7 @@ import { fetchCurrentUser } from "../api/user.api";
 import type { AuthResponse } from "../types/auth.type";
 
 const BASE_URL =
-  import.meta.env.BASE_API_URL ?? "http://localhost:8080/api/v1";
+  import.meta.env.VITE_BASE_API_URL ?? "http://localhost:8080/api/v1";
 
 export const api = axios.create({
   baseURL: BASE_URL,

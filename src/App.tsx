@@ -25,6 +25,9 @@ import TeamDetailPage from "./pages/TeamDetail";
 import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
 import TicketCenter from "./pages/TicketCenter";
+// import ReportPage from "./pages/ReportPage";
+import ActivitiesPage from "./pages/ActivityPage";
+
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -47,6 +50,8 @@ function App() {
 
           <Route path="/dashboard" element={<DashboardRouter />} />
           <Route path="/dashboard/tickets" element={<TicketPage />} />
+          {/* <Route path="/dashboard/report" element={<ReportPage />} /> */}
+          <Route path="/dashboard/activities" element={<ActivitiesPage />} />
           <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           <Route path="/dashboard/tickets/:id" element={<TicketDetail />} />
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />

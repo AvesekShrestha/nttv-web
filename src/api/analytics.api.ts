@@ -1,57 +1,293 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { api } from "@/lib/axios";
+
 import type {
-  PerformanceResponseDTO,
-  PerformanceQueryDTO,
+  LeaderboardQueryDTO,
+  LeaderboardDTO,
+  AgentScoreHistoryDTO,
+  AgentScoreHistoryQueryDTO,
   TicketAnalyticsQueryDTO,
-  TicketAnalyticsResponseDTO,
+  TicketAnalyticsDTO,
+  TicketSummaryResponseDTO,
+  TicketDistributionQueryDTO,
+  TicketDistributionResponseDTO,
+  TicketDurationDTO,
+  PerformanceMetricQueryDTO,
+  PerformanceMetricDTO,
+  TicketActivityDTO,
 } from "@/types/analytics.type";
 
-export const fetchPerformance = async (
-  query: PerformanceQueryDTO
-): Promise<PerformanceResponseDTO> => {
-  const response = await api.get<PerformanceResponseDTO>(
-    "/analytics/performance",
-    {
-      params: {
-        dimension_type: query.dimension_type,
-        dimension_id: query.dimension_id,
-      },
-    }
-  );
+// --------------------------------------------------
+// Query keys
+// --------------------------------------------------
 
-  return response.data;
+export const analyticsKeys = {
+  all: ["analytics"] as const,
+
+  leaderboard: (query: LeaderboardQueryDTO) =>
+    [...analyticsKeys.all, "leaderboard", query] as const,
+
+  allAgentScores: (query: AgentScoreHistoryQueryDTO) =>
+    [...analyticsKeys.all, "agent-scores", query] as const,
+
+  agentScoreHistory: (
+    agentId: string,
+    query: AgentScoreHistoryQueryDTO,
+  ) => [...analyticsKeys.all, "agent-score-history", agentId, query] as const,
+
+  tickets: (query: TicketAnalyticsQueryDTO) =>
+    [...analyticsKeys.all, "tickets", query] as const,
+
+  ticketSummary: (query: TicketAnalyticsQueryDTO) =>
+    [...analyticsKeys.all, "ticket-summary", query] as const,
+
+  ticketDistribution: (query: TicketDistributionQueryDTO) =>
+    [...analyticsKeys.all, "ticket-distribution", query] as const,
+
+  ticketDuration: (ticketId: string) =>
+    [...analyticsKeys.all, "ticket-duration", ticketId] as const,
+
+  agentTicketDuration: (ticketId: string, agentId: string) =>
+    [...analyticsKeys.all, "agent-ticket-duration", ticketId, agentId] as const,
+
+  performance: (query: PerformanceMetricQueryDTO) =>
+    [...analyticsKeys.all, "performance", query] as const,
+
+  ticketAgentActivities: (ticketId: string, agentId: string) =>
+    [...analyticsKeys.all, "ticket-agent-activities", ticketId, agentId] as const,
 };
 
-export const usePerformanceQuery = (
-  query: PerformanceQueryDTO | undefined
-) => {
-  return useQuery({
-    queryKey: ["performance", query],
-    queryFn: () => fetchPerformance(query!),
-    enabled: !!query?.dimension_type && !!query?.dimension_id,
+// --------------------------------------------------
+// API functions
+// --------------------------------------------------
+
+/**
+- GET /leaderboard
+ */
+export const fetchLeaderboard = async (
+  query: LeaderboardQueryDTO,
+): Promise<LeaderboardDTO[]> => {
+  const response = await api.get<LeaderboardDTO[]>("/analytics/leaderboard", {
+    params: query,
   });
+
+  return response.data;
 };
 
-export const fetchTicketAnalytics = async (
-  query?: TicketAnalyticsQueryDTO
-): Promise<TicketAnalyticsResponseDTO> => {
-  const response = await api.get<TicketAnalyticsResponseDTO>(
-    "/analytics/tickets",
-    {
-      params: {
-        ...(query?.start_date ? { start_date: query.start_date } : {}),
-        ...(query?.end_date ? { end_date: query.end_date } : {}),
-      },
-    }
+/**
+- GET /agent-scores
+ */
+export const fetchAllAgentScores = async (
+  query: AgentScoreHistoryQueryDTO,
+): Promise<AgentScoreHistoryDTO[]> => {
+  const response = await api.get<AgentScoreHistoryDTO[]>(
+    "/analytics/agent-scores",
+    { params: query },
   );
 
   return response.data;
 };
 
-export const useTicketAnalyticsQuery = (query?: TicketAnalyticsQueryDTO) => {
-  return useQuery({
-    queryKey: ["ticket-analytics", query?.start_date ?? null, query?.end_date ?? null],
+/**
+- GET /agents/{agent_id}/history
+ */
+export const fetchAgentScoreHistory = async (
+  agentId: string,
+  query: AgentScoreHistoryQueryDTO,
+): Promise<AgentScoreHistoryDTO> => {
+  const response = await api.get<AgentScoreHistoryDTO>(
+    `/analytics/agents/${encodeURIComponent(agentId)}/history`,
+    { params: query },
+  );
+
+  return response.data;
+};
+
+/**
+- GET /tickets/
+ */
+export const fetchTicketAnalytics = async (
+  query: TicketAnalyticsQueryDTO,
+): Promise<TicketAnalyticsDTO[]> => {
+  const response = await api.get<TicketAnalyticsDTO[]>("/analytics/tickets/", {
+    params: query,
+  });
+
+  return response.data;
+};
+
+/**
+- GET /tickets/summary
+ */
+export const fetchTicketSummary = async (
+  query: TicketAnalyticsQueryDTO,
+): Promise<TicketSummaryResponseDTO> => {
+  const response = await api.get<TicketSummaryResponseDTO>(
+    "/analytics/tickets/summary",
+    { params: query },
+  );
+
+  return response.data;
+};
+
+/**
+- GET /tickets/distribution
+ */
+export const fetchTicketDistribution = async (
+  query: TicketDistributionQueryDTO,
+): Promise<TicketDistributionResponseDTO> => {
+  const response = await api.get<TicketDistributionResponseDTO>(
+    "/analytics/tickets/distribution",
+    { params: query },
+  );
+
+  return response.data;
+};
+
+/**
+- GET /tickets/{ticket_id}/duration
+ */
+export const fetchTicketDuration = async (
+  ticketId: string,
+): Promise<TicketDurationDTO> => {
+  const response = await api.get<TicketDurationDTO>(
+    `/analytics/tickets/${encodeURIComponent(ticketId)}/duration`,
+  );
+
+  return response.data;
+};
+
+/**
+- GET /tickets/{ticket_id}/agents/{agent_id}/duration
+ */
+export const fetchAgentTicketDuration = async (
+  ticketId: string,
+  agentId: string,
+): Promise<TicketDurationDTO> => {
+  const response = await api.get<TicketDurationDTO>(
+    `/analytics/tickets/${encodeURIComponent(ticketId)}/agents/${encodeURIComponent(agentId)}/duration`,
+  );
+
+  return response.data;
+};
+
+/**
+- GET /performance/
+ */
+export const fetchPerformanceMetrics = async (
+  query: PerformanceMetricQueryDTO,
+): Promise<PerformanceMetricDTO> => {
+  const response = await api.get<PerformanceMetricDTO>("/analytics/performance/", {
+    params: query,
+  });
+
+  return response.data;
+};
+
+/**
+- GET /tickets/{ticket_id}/agent/{agent_id}/activities
+ */
+export const fetchTicketActivities = async (
+  ticketId: string,
+  agentId: string,
+): Promise<TicketActivityDTO[]> => {
+  const response = await api.get<TicketActivityDTO[]>(
+    `/analytics/tickets/${encodeURIComponent(ticketId)}/agent/${encodeURIComponent(agentId)}/activities`,
+  );
+
+  return response.data;
+};
+
+// --------------------------------------------------
+// React Query hooks
+// --------------------------------------------------
+
+export const useLeaderboardQuery = (query: LeaderboardQueryDTO) =>
+  useQuery({
+    queryKey: analyticsKeys.leaderboard(query),
+    queryFn: () => fetchLeaderboard(query),
+  });
+
+export const useAllAgentScoresQuery = (
+  query: AgentScoreHistoryQueryDTO,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.allAgentScores(query),
+    queryFn: () => fetchAllAgentScores(query),
+    enabled,
+  });
+
+export const useAgentScoreHistoryQuery = (
+  agentId: string,
+  query: AgentScoreHistoryQueryDTO,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.agentScoreHistory(agentId, query),
+    queryFn: () => fetchAgentScoreHistory(agentId, query),
+    enabled: enabled && Boolean(agentId),
+  });
+
+export const useTicketAnalyticsQuery = (query: TicketAnalyticsQueryDTO) =>
+  useQuery({
+    queryKey: analyticsKeys.tickets(query),
     queryFn: () => fetchTicketAnalytics(query),
   });
-};
+
+export const useTicketSummaryQuery = (query: TicketAnalyticsQueryDTO) =>
+  useQuery({
+    queryKey: analyticsKeys.ticketSummary(query),
+    queryFn: () => fetchTicketSummary(query),
+  });
+
+export const useTicketDistributionQuery = (
+  query: TicketDistributionQueryDTO,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.ticketDistribution(query),
+    queryFn: () => fetchTicketDistribution(query),
+  });
+
+export const useTicketDurationQuery = (
+  ticketId: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.ticketDuration(ticketId),
+    queryFn: () => fetchTicketDuration(ticketId),
+    enabled: enabled && Boolean(ticketId),
+  });
+
+export const useAgentTicketDurationQuery = (
+  ticketId: string,
+  agentId: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.agentTicketDuration(ticketId, agentId),
+    queryFn: () => fetchAgentTicketDuration(ticketId, agentId),
+    enabled: enabled && Boolean(ticketId) && Boolean(agentId),
+  });
+
+export const usePerformanceMetricsQuery = (
+  query: PerformanceMetricQueryDTO,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.performance(query),
+    queryFn: () => fetchPerformanceMetrics(query),
+    enabled,
+  });
+
+export const useTicketActivitiesQuery = (
+  ticketId: string,
+  agentId: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: analyticsKeys.ticketAgentActivities(ticketId, agentId),
+    queryFn: () => fetchTicketActivities(ticketId, agentId),
+    enabled: enabled && Boolean(ticketId) && Boolean(agentId),
+  });

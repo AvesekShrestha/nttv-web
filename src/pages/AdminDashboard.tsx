@@ -1,433 +1,338 @@
-import { useState } from "react";
+import { useMemo, useState } from 'react';
 import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
-import DashboardCard from "@/components/custom/DashboardCard";
-import {
-  Ticket,
-  Clock,
-  AlertCircle,
   CheckCircle2,
-  Loader2,
-  TrendingUp,
-  Layers,
-  Activity,
-} from "lucide-react";
-import { useTicketAnalyticsQuery } from "@/api/analytics.api";
+  Clock,
+  Ticket,
+  Trophy,
+} from 'lucide-react';
 
-const STATUS_COLORS = [
-  "#3b82f6", // NEW
-  "#6366f1", // ASSIGNED
-  "#f59e0b", // IN_PROGRESS
-  "#10b981", // COMPLETED
-  "#ef4444", // CANCELLED
+import {
+  useAllAgentScoresQuery,
+  useLeaderboardQuery,
+  useTicketDistributionQuery,
+  useTicketSummaryQuery,
+} from '@/api/analytics.api';
+import { useUsersQuery } from '@/api/user.api';
+import { useCategoriesQuery } from '@/api/category.api';
+
+import type {
+  AgentScoreHistoryQueryDTO,
+  LeaderboardQueryDTO,
+  TicketAnalyticsQueryDTO,
+  TicketDistributionGroupBy,
+} from '@/types/analytics.type';
+
+import DashboardCard from '@/components/custom/DashboardCard';
+import AnalyticsPieChart from '@/components/custom/PieChart';
+import MultiAgentTimeVsScoreChart, {
+  type AgentScoreSeries,
+} from '@/components/custom/LeaderboardChart';
+
+const SUMMARY_QUERY: TicketAnalyticsQueryDTO = {};
+const LEADERBOARD_QUERY: LeaderboardQueryDTO = {};
+const AGENT_SCORES_QUERY: AgentScoreHistoryQueryDTO = {};
+
+const SERIES_COLORS = [
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#EF4444',
+  '#8B5CF6',
+  '#06B6D4',
+  '#F97316',
+  '#EC4899',
 ];
 
-const PRIORITY_COLORS = [
-  "#94a3b8", // LOW
-  "#3b82f6", // MEDIUM
-  "#f59e0b", // HIGH
-  "#ef4444", // URGENT
-];
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat().format(value);
 
-function formatDuration(seconds: number): string {
-  if (!seconds || seconds <= 0) return "0s";
-  const mins = Math.floor(seconds / 60);
-  const remSec = Math.round(seconds % 60);
-  if (mins === 0) return `${remSec}s`;
-  const hrs = Math.floor(mins / 60);
-  const remMin = mins % 60;
-  return hrs > 0 ? `${hrs}h ${remMin}m` : `${mins}m ${remSec}s`;
-}
-
-export function AdminDashboard() {
-  const [startDate, setStartDate] = useState<string>("");
-  const [endDate, setEndDate] = useState<string>("");
-
-  const hasBothDates = Boolean(startDate && endDate);
-  const isDateRangeValid = !hasBothDates || startDate <= endDate;
-
-  const queryParams =
-    hasBothDates && isDateRangeValid
-      ? { start_date: startDate, end_date: endDate }
-      : { start_date: null, end_date: null };
+const AdminDashboard = () => {
+  const [distributionBy, setDistributionBy] =
+    useState<TicketDistributionGroupBy>('status');
 
   const {
-    data: analytics,
-    isLoading,
-    isError,
-  } = useTicketAnalyticsQuery(queryParams);
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+  } = useTicketSummaryQuery(SUMMARY_QUERY);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Loading admin dashboard...
-        </p>
-      </div>
-    );
-  }
+  const {
+    data: distribution,
+    isLoading: distributionLoading,
+    isError: distributionError,
+  } = useTicketDistributionQuery({
+    group_by: distributionBy,
+  });
 
-  if (isError || !analytics) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <AlertCircle className="w-8 h-8 text-red-500" />
-        <p className="text-sm text-red-500">
-          Failed to load ticket analytics. Please try again.
-        </p>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  const {
+    data: leaderboard,
+    isLoading: leaderboardLoading,
+    isError: leaderboardError,
+  } = useLeaderboardQuery(LEADERBOARD_QUERY);
 
-  const trendData = analytics.trends ?? [];
+  const {
+    data: agentScores,
+    isLoading: agentScoresLoading,
+    isError: agentScoresError,
+  } = useAllAgentScoresQuery(AGENT_SCORES_QUERY);
 
-  const statusChartData = Object.entries(analytics.distribution.by_status).map(
-    ([name, value]) => ({ name, value })
-  );
+  const { data: usersResponse } = useUsersQuery({
+    page: 1,
+    limit: 100,
+  });
 
-  const priorityChartData = Object.entries(
-    analytics.distribution.by_priority
-  ).map(([name, value]) => ({ name, value }));
+  const { data: categoriesResponse } = useCategoriesQuery({
+    limit: 100,
+  });
 
-  const categoryChartData = Object.entries(
-    analytics.distribution.by_category
-  ).map(([name, value]) => ({ name, value }));
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const user of usersResponse?.items ?? []) {
+      map.set(user.id, user.username);
+    }
+    return map;
+  }, [usersResponse]);
 
-  const comparisonChartData = [
-    {
-      period: "Previous Period",
-      tickets: analytics.comparison.previous_period_tickets,
-    },
-    {
-      period: "Current Period",
-      tickets: analytics.comparison.current_period_tickets,
-    },
-  ];
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const category of categoriesResponse?.items ?? []) {
+      map.set(category.id, category.name);
+    }
+    return map;
+  }, [categoriesResponse]);
 
-  const cardSurfaceClass =
-    "bg-white dark:bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl";
+  const distributionItems = useMemo(() => {
+    const items = distribution?.items ?? [];
+    if (distributionBy !== 'category') return items;
 
-  const tooltipStyle = {
-    backgroundColor: "#0f172a",
-    borderColor: "#1e293b",
-    borderRadius: "0.75rem",
-    fontSize: "12px",
-    color: "#f8fafc",
-  };
+    return items.map((item) => ({
+      ...item,
+      name: categoryNameMap.get(item.name) ?? item.name,
+    }));
+  }, [distribution, distributionBy, categoryNameMap]);
 
-  const isPartialDateSelection = Boolean(startDate) !== Boolean(endDate);
+  const seriesList: AgentScoreSeries[] = useMemo(() => {
+    if (!agentScores?.length) return [];
+
+    return agentScores.flatMap((agent, index): AgentScoreSeries[] => {
+      const sortedEntries = (agent.activity_breakdown ?? [])
+        .map((item) => ({
+          ts: new Date(item.occurred_at).getTime(),
+          points: item.total_points,
+        }))
+        .filter((entry) => Number.isFinite(entry.ts))
+        .sort((a, b) => a.ts - b.ts);
+
+      if (!sortedEntries.length) return [];
+
+      const originTs = sortedEntries[0].ts;
+      let cumulativeScore = 0;
+
+      const points = [
+        { ts: originTs, score: 0 },
+        ...sortedEntries.map((entry) => {
+          cumulativeScore += entry.points;
+          return {
+            ts: entry.ts,
+            score: cumulativeScore,
+          };
+        }),
+      ];
+
+      return [
+        {
+          agentId: agent.agent_id,
+          agentName: userNameMap.get(agent.agent_id) ?? agent.agent_id,
+          color: SERIES_COLORS[index % SERIES_COLORS.length],
+          points,
+        },
+      ];
+    });
+  }, [agentScores, userNameMap]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Header & Date Filter Bar */}
-      <div
-        className={`${cardSurfaceClass} flex flex-wrap items-center justify-between gap-4`}
-      >
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold tracking-tight">
-            Admin Ticket Analytics
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1.5 font-medium px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <TrendingUp className="w-3.5 h-3.5" />
-              Growth: {analytics.comparison.growth_percentage}%
-            </span>
-            <span>
-              Resolved: {analytics.summary.resolved_tickets} of{" "}
-              {analytics.summary.total_tickets}
-            </span>
-            {isPartialDateSelection && (
-              <span className="text-amber-600 dark:text-amber-400">
-                Select both From and To dates to apply range filter.
-              </span>
-            )}
-            {!isDateRangeValid && (
-              <span className="text-red-500">
-                From date must be on or before To date.
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label
-            htmlFor="start-date"
-            className="text-slate-500 dark:text-slate-400"
-          >
-            From:
-          </label>
-          <input
-            id="start-date"
-            type="date"
-            value={startDate}
-            max={endDate || undefined}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [scheme:light] dark:[scheme:dark] focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-colors"
-          />
-          <label
-            htmlFor="end-date"
-            className="text-slate-500 dark:text-slate-400"
-          >
-            To:
-          </label>
-          <input
-            id="end-date"
-            type="date"
-            value={endDate}
-            min={startDate || undefined}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [scheme:light] dark:[scheme:dark] focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-colors"
-          />
-          {(startDate || endDate) && (
-            <button
-              onClick={() => {
-                setStartDate("");
-                setEndDate("");
-              }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:opacity-80 transition-opacity"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <DashboardCard
           icon={Ticket}
           title="Total Tickets"
-          value={analytics.summary.total_tickets}
+          value={
+            summaryLoading
+              ? '...'
+              : summaryError
+                ? 'Error'
+                : formatNumber(summary?.total_tickets ?? 0)
+          }
         />
+
+        <DashboardCard
+          icon={CheckCircle2}
+          title="Resolved Tickets"
+          value={
+            summaryLoading
+              ? '...'
+              : summaryError
+                ? 'Error'
+                : formatNumber(summary?.resolved_tickets ?? 0)
+          }
+        />
+
         <DashboardCard
           icon={Clock}
           title="Unresolved Tickets"
-          value={analytics.summary.unresolved_tickets}
-        />
-        <DashboardCard
-          icon={AlertCircle}
-          title="Avg Resolution Time"
-          value={formatDuration(analytics.summary.average_resolution_seconds)}
-        />
-        <DashboardCard
-          icon={CheckCircle2}
-          title="Resolution Rate"
-          value={`${analytics.summary.resolution_rate}%`}
+          value={
+            summaryLoading
+              ? '...'
+              : summaryError
+                ? 'Error'
+                : formatNumber(summary?.unresolved_tickets ?? 0)
+          }
         />
       </div>
 
-      {/* Row 1: Created vs Resolved Trends (Area) & Period Comparison (Bar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className={`${cardSurfaceClass} lg:col-span-2`}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold flex items-center gap-2">
-              <Activity className="w-4 h-4 text-blue-500" />
-              Created vs. Resolved Trends
-            </h2>
-            <span className="text-xs text-slate-400">Time Series</span>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#334155"
-                  opacity={0.2}
-                />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Area
-                  type="monotone"
-                  dataKey="created"
-                  name="Created"
-                  stroke="#3b82f6"
-                  fill="#3b82f6"
-                  fillOpacity={0.2}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="resolved"
-                  name="Resolved"
-                  stroke="#10b981"
-                  fill="#10b981"
-                  fillOpacity={0.2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className={cardSurfaceClass}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-emerald-500" />
-              Period Comparison
-            </h2>
-            <span className="text-xs text-slate-400">Volume</span>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={comparisonChartData}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#334155"
-                  opacity={0.2}
-                />
-                <XAxis
-                  dataKey="period"
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar
-                  dataKey="tickets"
-                  name="Tickets"
-                  fill="#6366f1"
-                  radius={[8, 8, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2: Distribution by Status (Donut), Priority (Bar), Category (Horizontal Bar) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className={cardSurfaceClass}>
-          <h2 className="text-sm font-semibold mb-4 flex items-center gap-2">
-            <Layers className="w-4 h-4 text-indigo-500" />
-            Distribution by Status
+      {/* Ticket Distribution */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Ticket Distribution
           </h2>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={statusChartData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={75}
-                  paddingAngle={3}
-                >
-                  {statusChartData.map((_, idx) => (
-                    <Cell
-                      key={`status-${idx}`}
-                      fill={STATUS_COLORS[idx % STATUS_COLORS.length]}
-                    />
+
+          <select
+            value={distributionBy}
+            onChange={(event) =>
+              setDistributionBy(
+                event.target.value as TicketDistributionGroupBy,
+              )
+            }
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+          >
+            <option value="status">By Status</option>
+            <option value="priority">By Priority</option>
+            <option value="category">By Category</option>
+          </select>
+        </div>
+
+        {distributionLoading ? (
+          <div className="h-80 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60" />
+        ) : distributionError ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 py-12 text-center text-sm text-red-600 dark:text-red-400">
+            Failed to load ticket distribution
+          </div>
+        ) : (
+          <AnalyticsPieChart
+            title={`Tickets by ${distributionBy}`}
+            description=""
+            data={distributionItems}
+          />
+        )}
+      </section>
+
+      {/* Agent Leaderboard */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 backdrop-blur-md p-5 shadow-sm dark:shadow-xl transition-colors">
+        <div className="mb-4 flex items-center gap-2.5">
+          <Trophy className="h-5 w-5 text-amber-500" />
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Agent Leaderboard
+          </h2>
+        </div>
+
+        {leaderboardLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div
+                key={item}
+                className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60"
+              />
+            ))}
+          </div>
+        ) : leaderboardError ? (
+          <div className="py-8 text-center text-sm text-red-600 dark:text-red-400">
+            Failed to load leaderboard
+          </div>
+        ) : !leaderboard?.length ? (
+          <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            No leaderboard data
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
+                  <th className="px-4 py-3 font-medium">Rank</th>
+                  <th className="px-4 py-3 font-medium">Agent</th>
+                  <th className="px-4 py-3 text-right font-medium">
+                    Total Points
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {[...leaderboard]
+                  .sort((a, b) => a.rank - b.rank)
+                  .map((agent) => (
+                    <tr
+                      key={agent.agent_id}
+                      className="border-b border-slate-100 dark:border-slate-800/70 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          {agent.rank <= 3 ? (
+                            <Trophy
+                              className={`h-4 w-4 ${agent.rank === 1
+                                ? 'text-yellow-500'
+                                : agent.rank === 2
+                                  ? 'text-slate-400'
+                                  : 'text-amber-700 dark:text-amber-500'
+                                }`}
+                            />
+                          ) : (
+                            <span className="w-4 text-center text-slate-500 dark:text-slate-400">
+                              {agent.rank}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                        {userNameMap.get(agent.agent_id) ?? agent.agent_id}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
+                        {formatNumber(agent.total_points)}
+                      </td>
+                    </tr>
                   ))}
-                </Pie>
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
-              </PieChart>
-            </ResponsiveContainer>
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
+      </section>
 
-        <div className={cardSurfaceClass}>
-          <h2 className="text-sm font-semibold mb-4 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-500" />
-            Distribution by Priority
-          </h2>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={priorityChartData}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#334155"
-                  opacity={0.2}
-                />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="value" name="Tickets" radius={[6, 6, 0, 0]}>
-                  {priorityChartData.map((_, idx) => (
-                    <Cell
-                      key={`priority-${idx}`}
-                      fill={PRIORITY_COLORS[idx % PRIORITY_COLORS.length]}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+      {/* Agent Score Over Time */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          Agent Score Over Time
+        </h2>
 
-        <div className={cardSurfaceClass}>
-          <h2 className="text-sm font-semibold mb-4 flex items-center gap-2">
-            <Ticket className="w-4 h-4 text-cyan-500" />
-            Distribution by Category
-          </h2>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryChartData} layout="vertical">
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#334155"
-                  opacity={0.2}
-                />
-                <XAxis
-                  type="number"
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={70}
-                  tick={{ fontSize: 11, fill: "#94a3b8" }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar
-                  dataKey="value"
-                  name="Tickets"
-                  fill="#06b6d4"
-                  radius={[0, 6, 6, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
+        {agentScoresLoading ? (
+          <div className="h-80 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60" />
+        ) : agentScoresError ? (
+          <MultiAgentTimeVsScoreChart
+            seriesList={[]}
+            title="Agent Score Over Time"
+            description="No score history available"
+          />
+        ) : (
+          <MultiAgentTimeVsScoreChart
+            seriesList={seriesList}
+            title="Agent Score Over Time"
+            description=""
+          />
+        )}
+      </section>
     </div>
   );
-}
+};
 
 export default AdminDashboard;

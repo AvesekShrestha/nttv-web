@@ -65,7 +65,7 @@ export function ReassignmentModal({
         api.get<PaginatedResponse<TeamDetailResponseDTO> | TeamDetailResponseDTO[]>("/team/", {
           params: { category_id: categoryId, limit: 100 },
         }),
-        fetchUsers({ page: 1, limit: 200, is_active: true }),
+        fetchUsers({ page: 1, limit: 100, is_active: true }),
       ]);
 
       let fetchedTeams: TeamDetailResponseDTO[] = [];
