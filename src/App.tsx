@@ -13,6 +13,7 @@ import { NotFoundPage } from "./pages/NotfoundPage";
 import TicketPage from "./pages/TicketPage";
 import TicketDetail from "./pages/TicketDetail";
 import { TeamPage } from "./pages/TeamPage";
+import { VerifyOtpPage } from "./pages/VerifyOtpPage";
 
 import { useThemeStore } from "./store/theme.store";
 import CategoryPage from "./pages/CategoryPage";
@@ -25,9 +26,10 @@ import TeamDetailPage from "./pages/TeamDetail";
 import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
 import TicketCenter from "./pages/TicketCenter";
-// import ReportPage from "./pages/ReportPage";
 import ActivitiesPage from "./pages/ActivityPage";
 
+import NotificationsPage from "./pages/NotificationsPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -43,6 +45,7 @@ function App() {
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-otp" element={<VerifyOtpPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
@@ -57,6 +60,8 @@ function App() {
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
           <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
           <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
+          <Route path="/dashboard/notifications" element={<NotificationsPage />} />
+          <Route path="/dashboard/profile" element={<ProfilePage />} />
 
 
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>

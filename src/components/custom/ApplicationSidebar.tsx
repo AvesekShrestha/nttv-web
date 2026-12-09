@@ -1,55 +1,37 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  User,
-  Shield,
-  Sun,
-  Moon,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { navigationConfig } from '@/lib/navigation';
 import { useAuthStore } from '@/store/auth.store';
-import { useThemeStore } from '@/store/theme.store';
+import { useUnreadCount } from '@/hooks/use-unread-count';
 import type { AuthUser, UserRole } from '@/types/auth.type';
 import type { NavigationGroup, NavigationItem } from '@/types/navigation.type';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ntcLogo from "@/assets/ntc_logo.png";
 
+const NOTIFICATIONS_URL = '/dashboard/notifications';
+const PROFILE_URL = '/dashboard/profile';
+
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
-
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
-  const { theme, toggleTheme } = useThemeStore();
+  const { data: unreadCount } = useUnreadCount();
 
   const userRole: UserRole = (user?.role?.toLowerCase() as UserRole) || 'customer';
   const navigationGroups: NavigationGroup[] = navigationConfig[userRole] || navigationConfig.customer;
 
   const username = user?.username || 'Guest User';
-  const userEmail = user?.email || 'guest@example.com';
   const userAvatar = `https://api.dicebear.com/7.x/initials/svg?seed=${username}&backgroundColor=2563eb&textColor=ffffff`;
 
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = location.pathname;
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsProfileMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   return (
     <aside
-      className={`relative flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all duration-300 ease-in-out select-none ${isCollapsed ? 'w-20' : 'w-64'
-        }`}
+      className={`relative flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all duration-300 ease-in-out select-none ${
+        isCollapsed ? 'w-20' : 'w-64'
+      }`}
     >
       <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200 dark:border-slate-800/80">
         <div className="flex items-center gap-3 overflow-hidden">
@@ -69,8 +51,9 @@ export const ApplicationSidebar: React.FC = () => {
 
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className={`flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/65 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 ${isCollapsed ? 'absolute -right-3.5 top-5 z-20 shadow-md bg-white dark:bg-slate-800' : ''
-            }`}
+          className={`flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/65 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 ${
+            isCollapsed ? 'absolute -right-3.5 top-5 z-20 shadow-md bg-white dark:bg-slate-800' : ''
+          }`}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -90,33 +73,55 @@ export const ApplicationSidebar: React.FC = () => {
               const Icon = item.icon;
               const isActive = currentPath === item.url;
 
+              // The Notifications item shows the live unread count;
+              // every other item keeps its static badge from navigation.ts.
+              const badge: string | number | undefined =
+                item.url === NOTIFICATIONS_URL
+                  ? unreadCount || undefined
+                  : (item.badge as string | number | undefined);
+
+              const badgeText =
+                typeof badge === 'number'
+                  ? badge > (isCollapsed ? 9 : 99)
+                    ? isCollapsed ? '9+' : '99+'
+                    : badge
+                  : badge;
+
               return (
                 <button
                   key={item.url}
                   onClick={() => navigate(item.url)}
                   title={isCollapsed ? item.title : undefined}
-                  className={`relative flex items-center w-full h-11 px-3.5 rounded-lg font-medium text-sm transition-all duration-200 group ${isActive
+                  className={`relative flex items-center w-full h-11 px-3.5 rounded-lg font-medium text-sm transition-all duration-200 group ${
+                    isActive
                       ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
                       : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
-                    } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`}
+                  } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`}
                 >
                   <Icon
-                    className={`w-5 h-5 shrink-0 transition-colors duration-200 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
-                      }`}
+                    className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                      isActive
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                    }`}
                   />
 
                   {!isCollapsed && (
                     <span className="ml-3 truncate">{item.title}</span>
                   )}
 
-                  {item.badge && (
+                  {badge && (
                     <span
-                      className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white ${isCollapsed
+                      className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white tabular-nums ${
+                        isCollapsed
                           ? 'absolute top-1.5 right-1.5 w-4 h-4 text-[10px]'
                           : 'ml-auto px-2 py-0.5'
-                        }`}
+                      }`}
                     >
-                      {item.badge}
+                      <span aria-hidden="true">{badgeText}</span>
+                      {typeof badge === 'number' && (
+                        <span className="sr-only">{badge} unread</span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -126,77 +131,15 @@ export const ApplicationSidebar: React.FC = () => {
         ))}
       </nav>
 
-      {/* User Profile Section with Theme Switcher */}
-      <div className="relative p-3 border-t border-slate-200 dark:border-slate-800/80" ref={menuRef}>
-        {isProfileMenuOpen && (
-          <div
-            className={`absolute bottom-full mb-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl shadow-2xl p-1.5 z-50 text-slate-700 dark:text-slate-300 animate-in fade-in slide-in-from-bottom-2 duration-150 ${isCollapsed ? 'left-14 w-48' : 'left-3 right-3'
-              }`}
-          >
-            <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700/50 mb-1">
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">{username}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{userEmail}</p>
-            </div>
-
-            <button
-              onClick={() => setIsProfileMenuOpen(false)}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <User className="w-4 h-4 mr-2.5 text-slate-500 dark:text-slate-400" />
-              View Profile
-            </button>
-            <button
-              onClick={() => setIsProfileMenuOpen(false)}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <Shield className="w-4 h-4 mr-2.5 text-slate-500 dark:text-slate-400" />
-              Account & Security
-            </button>
-
-            {/* Theme Toggle Button in Popup */}
-            <button
-              onClick={() => {
-                toggleTheme();
-              }}
-              className="flex items-center justify-between w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <span className="flex items-center">
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 mr-2.5 text-amber-400" />
-                ) : (
-                  <Moon className="w-4 h-4 mr-2.5 text-blue-600" />
-                )}
-                {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-              </span>
-              <span className="text-[10px] uppercase bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300">
-                {theme}
-              </span>
-            </button>
-
-            <div className="my-1 border-t border-slate-100 dark:border-slate-700/50" />
-
-            <button
-              onClick={() => {
-                setIsProfileMenuOpen(false);
-                useAuthStore.getState().logout();
-
-                navigate("/login", {
-                  replace: true,
-                  state: null,
-                });
-              }}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 transition-colors"
-            >
-              <LogOut className="w-4 h-4 mr-2.5 text-red-500 dark:text-red-400" />
-              Log Out
-            </button>
-          </div>
-        )}
-
+      {/* User card: opens the profile page */}
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800/80">
         <button
-          onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-          className={`flex items-center w-full p-2 rounded-xl transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 group ${isProfileMenuOpen ? 'bg-slate-100 dark:bg-slate-800' : ''
-            } ${isCollapsed ? 'justify-center' : 'justify-start'}`}
+          onClick={() => navigate(PROFILE_URL)}
+          title={isCollapsed ? username : undefined}
+          aria-label="Open my profile"
+          className={`flex items-center w-full p-2 rounded-xl transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 group ${
+            currentPath === PROFILE_URL ? 'bg-slate-100 dark:bg-slate-800' : ''
+          } ${isCollapsed ? 'justify-center' : 'justify-start'}`}
         >
           <div className="relative shrink-0">
             <img
