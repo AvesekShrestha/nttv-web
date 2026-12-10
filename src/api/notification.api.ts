@@ -14,7 +14,7 @@ export async function fetchNotifications(
   unreadOnly: boolean,
 ): Promise<NotificationListResponse> {
   const { data } = await api.get<NotificationListResponse>(
-    "/notifications",
+    "/notification/",
     {
       ...config,
       params: {
@@ -30,7 +30,7 @@ export async function fetchNotifications(
 
 export async function fetchUnreadCount(): Promise<number> {
   const { data } = await api.get<{ unread_count: number }>(
-    "/notifications/unread-count",
+    "/notification/unread-count",
     config,
   );
 
@@ -41,7 +41,7 @@ export async function markNotificationRead(
   id: string,
 ): Promise<InboxNotification> {
   const { data } = await api.patch<InboxNotification>(
-    `/notifications/${encodeURIComponent(id)}/read`,
+    `/notification/${encodeURIComponent(id)}/read`,
     undefined,
     config,
   );
@@ -51,7 +51,7 @@ export async function markNotificationRead(
 
 export async function markAllNotificationsRead(): Promise<number> {
   const { data } = await api.patch<{ updated_count: number }>(
-    "/notifications/read-all",
+    "/notification/read-all",
     undefined,
     config,
   );
