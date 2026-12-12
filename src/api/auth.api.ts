@@ -1,5 +1,12 @@
 import { api, refreshClient } from "../lib/axios";
-import type { RegisterCredentials, LoginCredentials, AuthResponse } from "../types/auth.type";
+
+import type {
+  RegisterCredentials,
+  LoginCredentials,
+  AuthResponse,
+  OTPResendDTO,
+  OTPVerifyDTO,
+} from "../types/auth.type";
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
@@ -33,4 +40,23 @@ export const authService = {
   async logout(): Promise<void> {
     await api.post("/auth/logout");
   },
+
+  async resendOtp(payload: OTPResendDTO): Promise<boolean> {
+    const { data } = await api.post<boolean>(
+      "/auth/resend-otp",
+      payload,
+    );
+
+    return data;
+  },
+
+  async verifyOtp(payload: OTPVerifyDTO): Promise<boolean> {
+    const { data } = await api.post<boolean>(
+      "/auth/verify-otp",
+      payload,
+    );
+
+    return data;
+  },
 };
+

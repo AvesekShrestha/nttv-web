@@ -31,3 +31,12 @@ export interface AuthResponse {
   access_token: string;
   user: AuthUser;
 }
+
+export interface OTPResendDTO {
+  email: string;
+}
+
+export interface OTPVerifyDTO {
+  email: string;
+  otp: string;
+}

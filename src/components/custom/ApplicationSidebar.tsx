@@ -11,10 +11,19 @@ import {
 import { navigationConfig } from '@/lib/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { useThemeStore } from '@/store/theme.store';
+import { useNotificationsQuery } from '@/api/notification.api';
 import type { AuthUser, UserRole } from '@/types/auth.type';
 import type { NavigationGroup, NavigationItem } from '@/types/navigation.type';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ntcLogo from "@/assets/ntc_logo.png";
+
+const PROFILE_ROUTE = '/dashboard/profile';
+
+const isNotificationNavItem = (item: NavigationItem): boolean => {
+  const normalizedUrl = item.url.toLowerCase();
+  const normalizedTitle = item.title.toLowerCase();
+  return normalizedUrl.includes('notification') || normalizedTitle.includes('notification');
+};
 
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -24,6 +33,19 @@ export const ApplicationSidebar: React.FC = () => {
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
   const { theme, toggleTheme } = useThemeStore();
+
+  const { data: unreadNotifications = [] } = useNotificationsQuery(
+    user?.id
+      ? {
+        user_id: user.id,
+        is_read: false,
+        limit: 100,
+        offset: 0,
+      }
+      : undefined
+  );
+
+  const unreadCount = unreadNotifications.length;
 
   const userRole: UserRole = (user?.role?.toLowerCase() as UserRole) || 'customer';
   const navigationGroups: NavigationGroup[] = navigationConfig[userRole] || navigationConfig.customer;
@@ -89,6 +111,12 @@ export const ApplicationSidebar: React.FC = () => {
             {group.items.map((item: NavigationItem) => {
               const Icon = item.icon;
               const isActive = currentPath === item.url;
+              const isNotificationItem = isNotificationNavItem(item);
+              const badgeValue = isNotificationItem
+                ? unreadCount > 0
+                  ? unreadCount
+                  : undefined
+                : item.badge;
 
               return (
                 <button
@@ -96,8 +124,8 @@ export const ApplicationSidebar: React.FC = () => {
                   onClick={() => navigate(item.url)}
                   title={isCollapsed ? item.title : undefined}
                   className={`relative flex items-center w-full h-11 px-3.5 rounded-lg font-medium text-sm transition-all duration-200 group ${isActive
-                      ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
                     } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`}
                 >
                   <Icon
@@ -109,14 +137,19 @@ export const ApplicationSidebar: React.FC = () => {
                     <span className="ml-3 truncate">{item.title}</span>
                   )}
 
-                  {item.badge && (
+                  {badgeValue !== undefined && (
                     <span
-                      className={`flex items-center justify-center text-xs font-semibold rounded-full bg-blue-500 text-white ${isCollapsed
-                          ? 'absolute top-1.5 right-1.5 w-4 h-4 text-[10px]'
-                          : 'ml-auto px-2 py-0.5'
+                      className={`flex items-center justify-center font-semibold rounded-full transition-colors ${isNotificationItem
+                        ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300/80 dark:bg-blue-500/20 dark:text-blue-300 dark:ring-blue-400/30'
+                        : 'bg-blue-500 text-white'
+                        } ${isCollapsed
+                          ? 'absolute top-1.5 right-1.5 min-w-4 h-4 px-1 text-[10px]'
+                          : 'ml-auto px-2 py-0.5 text-xs tabular-nums'
                         }`}
                     >
-                      {item.badge}
+                      {isNotificationItem && typeof badgeValue === 'number' && badgeValue > 99
+                        ? '99+'
+                        : badgeValue}
                     </span>
                   )}
                 </button>
@@ -139,7 +172,10 @@ export const ApplicationSidebar: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setIsProfileMenuOpen(false)}
+              onClick={() => {
+                setIsProfileMenuOpen(false);
+                navigate(PROFILE_ROUTE);
+              }}
               className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               <User className="w-4 h-4 mr-2.5 text-slate-500 dark:text-slate-400" />
