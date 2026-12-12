@@ -18,10 +18,8 @@ export const authService = {
     return data;
   },
 
-  async register(
-    credentials: RegisterCredentials,
-  ): Promise<AuthResponse> {
-    const { data } = await api.post<AuthResponse>(
+  async register(credentials: RegisterCredentials): Promise<AuthUser> {
+    const { data } = await api.post<AuthUser>(
       "/auth/register",
       credentials,
     );
@@ -29,10 +27,27 @@ export const authService = {
     return data;
   },
 
-  async refresh(): Promise<AuthResponse> {
-    const { data } = await refreshClient.post<AuthResponse>(
-      "/auth/refresh",
-    );
+  async verifyOtp(email: string, otp: string): Promise<boolean> {
+    const { data } = await api.post<boolean>("/auth/verify-otp", {
+      email,
+      otp,
+    });
+
+    return data;
+  },
+
+  async resendOtp(email: string): Promise<boolean> {
+    const { data } = await api.post<boolean>("/auth/resend-otp", {
+      email,
+    });
+
+    return data;
+  },
+
+  async refresh(): Promise<Pick<AuthResponse, "access_token">> {
+    const { data } = await refreshClient.post<
+      Pick<AuthResponse, "access_token">
+    >("/auth/refresh");
 
     return data;
   },

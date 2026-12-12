@@ -19,7 +19,7 @@ export function UserPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 5;
 
   const queryParams: UserQueryDTO = {
     page,

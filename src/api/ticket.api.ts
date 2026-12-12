@@ -16,6 +16,7 @@ export const fetchTickets = async (query: TicketQueryDTO): Promise<PaginatedResp
       assignment_role: query.assignment_role,
       user_id: query.user_id,
       search: query.search?.trim() || undefined,
+      created_by: query.created_by,
     },
   });
 

@@ -13,7 +13,7 @@ export function DashboardLayout() {
 
       <SidebarInset className="flex flex-col h-full min-w-0 overflow-hidden">
 
-        <main className="flex-1 overflow-y-auto bg-muted/30">
+        <main className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
           <Outlet />
         </main>
 

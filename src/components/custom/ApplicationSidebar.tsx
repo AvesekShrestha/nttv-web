@@ -1,13 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  User,
-  Shield,
-  Sun,
-  Moon,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { navigationConfig } from '@/lib/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { useThemeStore } from '@/store/theme.store';
@@ -27,12 +19,9 @@ const isNotificationNavItem = (item: NavigationItem): boolean => {
 
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
-
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
-  const { theme, toggleTheme } = useThemeStore();
+  const { data: unreadCount } = useUnreadCount();
 
   const { data: unreadNotifications = [] } = useNotificationsQuery(
     user?.id
@@ -51,27 +40,17 @@ export const ApplicationSidebar: React.FC = () => {
   const navigationGroups: NavigationGroup[] = navigationConfig[userRole] || navigationConfig.customer;
 
   const username = user?.username || 'Guest User';
-  const userEmail = user?.email || 'guest@example.com';
   const userAvatar = `https://api.dicebear.com/7.x/initials/svg?seed=${username}&backgroundColor=2563eb&textColor=ffffff`;
 
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = location.pathname;
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsProfileMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   return (
     <aside
-      className={`relative flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all duration-300 ease-in-out select-none ${isCollapsed ? 'w-20' : 'w-64'
-        }`}
+      className={`relative flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all duration-300 ease-in-out select-none ${
+        isCollapsed ? 'w-20' : 'w-64'
+      }`}
     >
       <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200 dark:border-slate-800/80">
         <div className="flex items-center gap-3 overflow-hidden">
@@ -91,8 +70,9 @@ export const ApplicationSidebar: React.FC = () => {
 
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className={`flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/65 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 ${isCollapsed ? 'absolute -right-3.5 top-5 z-20 shadow-md bg-white dark:bg-slate-800' : ''
-            }`}
+          className={`flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/65 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 ${
+            isCollapsed ? 'absolute -right-3.5 top-5 z-20 shadow-md bg-white dark:bg-slate-800' : ''
+          }`}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -118,6 +98,20 @@ export const ApplicationSidebar: React.FC = () => {
                   : undefined
                 : item.badge;
 
+              // The Notifications item shows the live unread count;
+              // every other item keeps its static badge from navigation.ts.
+              const badge: string | number | undefined =
+                item.url === NOTIFICATIONS_URL
+                  ? unreadCount || undefined
+                  : (item.badge as string | number | undefined);
+
+              const badgeText =
+                typeof badge === 'number'
+                  ? badge > (isCollapsed ? 9 : 99)
+                    ? isCollapsed ? '9+' : '99+'
+                    : badge
+                  : badge;
+
               return (
                 <button
                   key={item.url}
@@ -129,8 +123,11 @@ export const ApplicationSidebar: React.FC = () => {
                     } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`}
                 >
                   <Icon
-                    className={`w-5 h-5 shrink-0 transition-colors duration-200 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
-                      }`}
+                    className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                      isActive
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                    }`}
                   />
 
                   {!isCollapsed && (
@@ -230,9 +227,12 @@ export const ApplicationSidebar: React.FC = () => {
         )}
 
         <button
-          onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-          className={`flex items-center w-full p-2 rounded-xl transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 group ${isProfileMenuOpen ? 'bg-slate-100 dark:bg-slate-800' : ''
-            } ${isCollapsed ? 'justify-center' : 'justify-start'}`}
+          onClick={() => navigate(PROFILE_URL)}
+          title={isCollapsed ? username : undefined}
+          aria-label="Open my profile"
+          className={`flex items-center w-full p-2 rounded-xl transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 group ${
+            currentPath === PROFILE_URL ? 'bg-slate-100 dark:bg-slate-800' : ''
+          } ${isCollapsed ? 'justify-center' : 'justify-start'}`}
         >
           <div className="relative shrink-0">
             <img

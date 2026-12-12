@@ -36,7 +36,7 @@ export function TeamDetailPage() {
   const assignedMemberIds = team?.members?.map((m) => m.user_id) || [];
   const { data: assignedUsersData } = useUsersQuery({
     page: 1,
-    limit: 100,
+    limit: 5,
   });
   const allAssignedUsers = assignedUsersData?.items || [];
 
@@ -44,7 +44,7 @@ export function TeamDetailPage() {
   const { data: availableUsersData, isLoading: isUsersLoading } = useUsersQuery(
     {
       page: 1,
-      limit: 50,
+      limit: 5,
       level: team?.level,
       search: searchQuery || undefined,
       is_active: true,
