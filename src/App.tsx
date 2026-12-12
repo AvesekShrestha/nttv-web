@@ -30,8 +30,6 @@ import ActivitiesPage from "./pages/ActivityPage";
 import NotificationPage from "./pages/NotificationPage";
 import ProfilePage from "./pages/ProfilePage";
 
-import NotificationsPage from "./pages/NotificationsPage";
-import ProfilePage from "./pages/ProfilePage";
 
 function App() {
   const initializeTheme = useThemeStore(
@@ -64,7 +62,6 @@ function App() {
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
           <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
           <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
-          <Route path="/dashboard/notifications" element={<NotificationsPage />} />
           <Route path="/dashboard/profile" element={<ProfilePage />} />
 
 

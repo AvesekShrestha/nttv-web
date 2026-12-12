@@ -142,8 +142,8 @@ export function NotificationsPage() {
                   type="button"
                   onClick={() => setReadFilter(tab.key)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer transition-colors ${active
-                      ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/80 dark:border-slate-700"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                    ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/80 dark:border-slate-700"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                     }`}
                 >
                   {tab.label}
@@ -204,14 +204,14 @@ export function NotificationsPage() {
                       }
                     }}
                     className={`p-4 flex items-start gap-3.5 transition-colors cursor-pointer ${isUnread
-                        ? "bg-slate-100/90 dark:bg-slate-900/90 shadow-inner dark:shadow-[inset_0_1px_0_0_rgba(148,163,184,0.12)] hover:bg-slate-200/70 dark:hover:bg-slate-800/80"
-                        : "bg-white/60 dark:bg-slate-950/30 hover:bg-slate-100/60 dark:hover:bg-slate-900/50"
+                      ? "bg-slate-100/90 dark:bg-slate-900/90 shadow-inner dark:shadow-[inset_0_1px_0_0_rgba(148,163,184,0.12)] hover:bg-slate-200/70 dark:hover:bg-slate-800/80"
+                      : "bg-white/60 dark:bg-slate-950/30 hover:bg-slate-100/60 dark:hover:bg-slate-900/50"
                       }`}
                   >
                     <div
                       className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${isUnread
-                          ? "bg-indigo-100 dark:bg-indigo-600/20 border-indigo-200 dark:border-indigo-500/40 text-indigo-600 dark:text-indigo-400"
-                          : "bg-slate-200/70 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400"
+                        ? "bg-indigo-100 dark:bg-indigo-600/20 border-indigo-200 dark:border-indigo-500/40 text-indigo-600 dark:text-indigo-400"
+                        : "bg-slate-200/70 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400"
                         }`}
                     >
                       {isUnread ? (
@@ -225,8 +225,8 @@ export function NotificationsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`text-xs ${isUnread
-                              ? "font-bold text-slate-900 dark:text-white"
-                              : "font-normal text-slate-700 dark:text-slate-300"
+                            ? "font-bold text-slate-900 dark:text-white"
+                            : "font-normal text-slate-700 dark:text-slate-300"
                             }`}
                         >
                           {item.title}
@@ -248,9 +248,9 @@ export function NotificationsPage() {
                       </div>
 
                       <p
-                        className={`text-xs break-words ${isUnread
-                            ? "font-semibold text-slate-800 dark:text-slate-200"
-                            : "font-normal text-slate-600 dark:text-slate-400"
+                        className={`text-xs wrap0break-words ${isUnread
+                          ? "font-semibold text-slate-800 dark:text-slate-200"
+                          : "font-normal text-slate-600 dark:text-slate-400"
                           }`}
                       >
                         {item.message}
