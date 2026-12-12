@@ -1,60 +1,88 @@
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+
 import { api } from "@/lib/axios";
 import type {
-  InboxNotification,
-  NotificationListResponse,
+  NotificationResponseDTO,
+  NotificationQueryDTO,
 } from "@/types/notification.type";
 
-const config = {
-  withCredentials: false,
+// Fetch all notifications
+export const fetchNotifications = async (
+  query: NotificationQueryDTO
+): Promise<NotificationResponseDTO[]> => {
+  const response = await api.get<NotificationResponseDTO[]>("/notification/", {
+    params: {
+      user_id: query.user_id,
+      is_read: query.is_read,
+      limit: query.limit ?? 20,
+      offset: query.offset ?? 0,
+    },
+  });
+
+  return response.data;
 };
 
-export async function fetchNotifications(
-  page: number,
-  limit: number,
-  unreadOnly: boolean,
-): Promise<NotificationListResponse> {
-  const { data } = await api.get<NotificationListResponse>(
-    "/notification/",
-    {
-      ...config,
-      params: {
-        page,
-        limit,
-        unread_only: unreadOnly,
-      },
+// Fetch notification by ID
+export const fetchNotificationById = async (
+  notificationId: string
+): Promise<NotificationResponseDTO> => {
+  const response = await api.get<NotificationResponseDTO>(
+    `/notification/${notificationId}`
+  );
+
+  return response.data;
+};
+
+// Mark notification as read
+export const markNotificationAsRead = async (
+  notificationId: string
+): Promise<void> => {
+  await api.patch(`/notification/${notificationId}/read`);
+};
+
+// Fetch all notifications
+export const useNotificationsQuery = (
+  query: NotificationQueryDTO | undefined
+) => {
+  return useQuery({
+    queryKey: ["notifications", query],
+    queryFn: () => fetchNotifications(query!),
+    enabled: !!query?.user_id,
+    placeholderData: (previousData) => previousData,
+  });
+};
+
+// Fetch notification by ID
+export const useNotificationDetailQuery = (
+  notificationId: string | undefined
+) => {
+  return useQuery({
+    queryKey: ["notification", notificationId],
+    queryFn: () => fetchNotificationById(notificationId!),
+    enabled: !!notificationId,
+  });
+};
+
+// Mark notification as read
+export const useMarkNotificationAsReadMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: markNotificationAsRead,
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["notifications"],
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ["notification"],
+      });
     },
-  );
+  });
+};
 
-  return data;
-}
-
-export async function fetchUnreadCount(): Promise<number> {
-  const { data } = await api.get<{ unread_count: number }>(
-    "/notification/unread-count",
-    config,
-  );
-
-  return data.unread_count;
-}
-
-export async function markNotificationRead(
-  id: string,
-): Promise<InboxNotification> {
-  const { data } = await api.patch<InboxNotification>(
-    `/notification/${encodeURIComponent(id)}/read`,
-    undefined,
-    config,
-  );
-
-  return data;
-}
-
-export async function markAllNotificationsRead(): Promise<number> {
-  const { data } = await api.patch<{ updated_count: number }>(
-    "/notification/read-all",
-    undefined,
-    config,
-  );
-
-  return data.updated_count;
-}

@@ -1,20 +1,18 @@
-export interface InboxNotification {
+export interface NotificationResponseDTO {
   id: string;
-  recipient_user_id: string;
-  event_type: string;
-  ticket_id: string;
-  assignment_id: string | null;
+  user_id: string;
   title: string;
   message: string;
-  requires_action: boolean;
-  created_at: string;
-  read_at: string | null;
+  notification_type: string;
+  reference_id: string | null;
   is_read: boolean;
+  read_at: string | null;
+  created_at: string;
 }
 
-export interface NotificationListResponse {
-  items: InboxNotification[];
-  total: number;
-  page: number;
-  limit: number;
+export interface NotificationQueryDTO {
+  user_id: string;
+  is_read?: boolean;
+  limit?: number;
+  offset?: number;
 }

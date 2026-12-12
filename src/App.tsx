@@ -27,6 +27,8 @@ import CategoryDetailPage from "./pages/CategoryDetail";
 import CreateTicketPage from "./pages/CreateTicket";
 import TicketCenter from "./pages/TicketCenter";
 import ActivitiesPage from "./pages/ActivityPage";
+import NotificationPage from "./pages/NotificationPage";
+import ProfilePage from "./pages/ProfilePage";
 
 import NotificationsPage from "./pages/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -54,7 +56,9 @@ function App() {
           <Route path="/dashboard" element={<DashboardRouter />} />
           <Route path="/dashboard/tickets" element={<TicketPage />} />
           {/* <Route path="/dashboard/report" element={<ReportPage />} /> */}
+          <Route path="/dashboard/notifications" element={<NotificationPage />} />
           <Route path="/dashboard/activities" element={<ActivitiesPage />} />
+          <Route path="/dashboard/profile" element={<ProfilePage />} />
           <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           <Route path="/dashboard/tickets/:id" element={<TicketDetail />} />
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
