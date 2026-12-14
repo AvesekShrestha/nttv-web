@@ -11,7 +11,7 @@ import type { AuthUser } from "@/types/auth.type";
 export const fetchUsers = async (
   query: UserQueryDTO
 ): Promise<PaginatedResponse<UserResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<UserResponseDTO>>("/user/", {
+  const response = await api.get<PaginatedResponse<UserResponseDTO>>("/api/v1/user/", {
     params: {
       page: query.page,
       limit: query.limit,
@@ -34,7 +34,7 @@ export const useUsersQuery = (query: UserQueryDTO) => {
 };
 
 export const fetchUserById = async (id: string): Promise<UserResponseDTO> => {
-  const response = await api.get<UserResponseDTO>(`/user/${id}`);
+  const response = await api.get<UserResponseDTO>(`/api/v1/user/${id}`);
   return response.data;
 };
 
@@ -47,7 +47,7 @@ export const useUserDetailQuery = (id: string) => {
 };
 
 export const fetchCurrentUser = async (): Promise<AuthUser> => {
-  const response = await api.get<AuthUser>("/user/me");
+  const response = await api.get<AuthUser>("/api/v1/user/me");
   return response.data;
 };
 
@@ -63,7 +63,7 @@ export const useCreateStaffMutation = () => {
 
   return useMutation({
     mutationFn: async (payload: CreateStaffDTO): Promise<UserResponseDTO> => {
-      const response = await api.post<UserResponseDTO>("/user/", payload);
+      const response = await api.post<UserResponseDTO>("/api/v1/user/", payload);
       return response.data;
     },
     onSuccess: () => {

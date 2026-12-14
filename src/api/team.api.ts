@@ -22,7 +22,7 @@ export const fetchTeams = async (
 ): Promise<PaginatedResponse<TeamDetailResponseDTO>> => {
   const response = await api.get<
     PaginatedResponse<TeamDetailResponseDTO>
-  >("/team/", {
+  >("api/v1/team/", {
     params: {
       page: query.page,
       limit: query.limit,
@@ -54,7 +54,7 @@ export const fetchTeamById = async (
   id: string
 ): Promise<TeamDetailResponseDTO> => {
   const response = await api.get<TeamDetailResponseDTO>(
-    `/team/${id}`
+    `/api/v1/team/${id}`
   );
 
   return response.data;
@@ -76,7 +76,7 @@ export const fetchTeamsBulk = async (
   payload: BulkTeamRequestDTO
 ): Promise<TeamDetailResponseDTO[]> => {
   const response = await api.post<TeamDetailResponseDTO[]>(
-    "/team/bulk",
+    "/api/v1/team/bulk",
     payload
   );
 
@@ -103,7 +103,7 @@ export const useCreateTeamMutation = () => {
       payload: TeamCreateDTO
     ): Promise<TeamResponseDTO> => {
       const response = await api.post<TeamResponseDTO>(
-        "/team/",
+        "/api/v1/team/",
         payload
       );
 
@@ -134,7 +134,7 @@ export const useUpdateTeamMutation = () => {
       payload: TeamUpdateDTO;
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.patch<TeamDetailResponseDTO>(
-        `/team/${id}`,
+        `/api/v1/team/${id}`,
         payload
       );
 
@@ -163,7 +163,7 @@ export const useDeleteTeamMutation = () => {
   return useMutation({
     mutationFn: async (id: string): Promise<boolean> => {
       const response = await api.delete<boolean>(
-        `/team/${id}`
+        `/api/v1/team/${id}`
       );
 
       return response.data;
@@ -197,7 +197,7 @@ export const useAddTeamMemberMutation = () => {
       memberId: string;
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.post<TeamDetailResponseDTO>(
-        `/team/${teamId}/member/${memberId}`
+        `/api/v1/team/${teamId}/member/${memberId}`
       );
 
       return response.data;
@@ -231,7 +231,7 @@ export const useRemoveTeamMemberMutation = () => {
       memberId: string;
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.delete<TeamDetailResponseDTO>(
-        `/team/${teamId}/member/${memberId}`
+        `/api/v1/team/${teamId}/member/${memberId}`
       );
 
       return response.data;

@@ -8,7 +8,7 @@ import { fetchCurrentUser } from "../api/user.api";
 import type { AuthResponse } from "../types/auth.type";
 
 const BASE_URL =
-  import.meta.env.VITE_BASE_API_URL ?? "http://localhost:8080/api/v1";
+  import.meta.env.VITE_BASE_API_URL ?? "http://localhost:8080";
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -19,7 +19,7 @@ export const api = axios.create({
 });
 
 export const refreshClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: `${BASE_URL}`,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -75,7 +75,7 @@ api.interceptors.response.use(
     try {
       if (!refreshPromise) {
         refreshPromise = (async () => {
-          const { data } = await refreshClient.post<AuthResponse>("/auth/refresh");
+          const { data } = await refreshClient.post<AuthResponse>("/api/v1/auth/refresh");
           const newAccessToken = data.access_token;
 
           useAuthStore.setState({ accessToken: newAccessToken });

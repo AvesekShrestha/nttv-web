@@ -68,7 +68,7 @@ export const analyticsKeys = {
 export const fetchLeaderboard = async (
   query: LeaderboardQueryDTO,
 ): Promise<LeaderboardDTO[]> => {
-  const response = await api.get<LeaderboardDTO[]>("/analytics/leaderboard", {
+  const response = await api.get<LeaderboardDTO[]>("/api/v1/analytics/leaderboard", {
     params: query,
   });
 
@@ -82,7 +82,7 @@ export const fetchAllAgentScores = async (
   query: AgentScoreHistoryQueryDTO,
 ): Promise<AgentScoreHistoryDTO[]> => {
   const response = await api.get<AgentScoreHistoryDTO[]>(
-    "/analytics/agent-scores",
+    "/api/v1/analytics/agent-scores",
     { params: query },
   );
 
@@ -97,7 +97,7 @@ export const fetchAgentScoreHistory = async (
   query: AgentScoreHistoryQueryDTO,
 ): Promise<AgentScoreHistoryDTO> => {
   const response = await api.get<AgentScoreHistoryDTO>(
-    `/analytics/agents/${encodeURIComponent(agentId)}/history`,
+    `/api/v1/analytics/agents/${encodeURIComponent(agentId)}/history`,
     { params: query },
   );
 
@@ -110,7 +110,7 @@ export const fetchAgentScoreHistory = async (
 export const fetchTicketAnalytics = async (
   query: TicketAnalyticsQueryDTO,
 ): Promise<TicketAnalyticsDTO[]> => {
-  const response = await api.get<TicketAnalyticsDTO[]>("/analytics/tickets/", {
+  const response = await api.get<TicketAnalyticsDTO[]>("/api/v1/analytics/tickets/", {
     params: query,
   });
 
@@ -124,7 +124,7 @@ export const fetchTicketSummary = async (
   query: TicketAnalyticsQueryDTO,
 ): Promise<TicketSummaryResponseDTO> => {
   const response = await api.get<TicketSummaryResponseDTO>(
-    "/analytics/tickets/summary",
+    "/api/v1/analytics/tickets/summary",
     { params: query },
   );
 
@@ -138,7 +138,7 @@ export const fetchTicketDistribution = async (
   query: TicketDistributionQueryDTO,
 ): Promise<TicketDistributionResponseDTO> => {
   const response = await api.get<TicketDistributionResponseDTO>(
-    "/analytics/tickets/distribution",
+    "/api/v1/analytics/tickets/distribution",
     { params: query },
   );
 
@@ -152,7 +152,7 @@ export const fetchTicketDuration = async (
   ticketId: string,
 ): Promise<TicketDurationDTO> => {
   const response = await api.get<TicketDurationDTO>(
-    `/analytics/tickets/${encodeURIComponent(ticketId)}/duration`,
+    `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/duration`,
   );
 
   return response.data;
@@ -166,7 +166,7 @@ export const fetchAgentTicketDuration = async (
   agentId: string,
 ): Promise<TicketDurationDTO> => {
   const response = await api.get<TicketDurationDTO>(
-    `/analytics/tickets/${encodeURIComponent(ticketId)}/agents/${encodeURIComponent(agentId)}/duration`,
+    `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/agents/${encodeURIComponent(agentId)}/duration`,
   );
 
   return response.data;
@@ -178,7 +178,7 @@ export const fetchAgentTicketDuration = async (
 export const fetchPerformanceMetrics = async (
   query: PerformanceMetricQueryDTO,
 ): Promise<PerformanceMetricDTO> => {
-  const response = await api.get<PerformanceMetricDTO>("/analytics/performance/", {
+  const response = await api.get<PerformanceMetricDTO>("/api/v1/analytics/performance/", {
     params: query,
   });
 
@@ -193,7 +193,7 @@ export const fetchTicketActivities = async (
   agentId: string,
 ): Promise<TicketActivityDTO[]> => {
   const response = await api.get<TicketActivityDTO[]>(
-    `/analytics/tickets/${encodeURIComponent(ticketId)}/agent/${encodeURIComponent(agentId)}/activities`,
+    `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/agent/${encodeURIComponent(agentId)}/activities`,
   );
 
   return response.data;

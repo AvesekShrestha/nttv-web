@@ -6,7 +6,7 @@ import type { PaginatedResponse } from "@/types/pagination.type";
 
 
 export const fetchTickets = async (query: TicketQueryDTO): Promise<PaginatedResponse<TicketResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<TicketResponseDTO>>('/ticket/', {
+  const response = await api.get<PaginatedResponse<TicketResponseDTO>>('/api/v1/ticket/', {
     params: {
       page: query.page,
       limit: query.limit,
@@ -24,43 +24,43 @@ export const fetchTickets = async (query: TicketQueryDTO): Promise<PaginatedResp
 };
 
 export const fetchTicketById = async (id: string): Promise<TicketResponseDTO> => {
-  const response = await api.get<TicketResponseDTO>(`/ticket/${id}`);
+  const response = await api.get<TicketResponseDTO>(`/api/v1/ticket/${id}`);
   return response.data;
 };
 
 export const fetchTicketAssignments = async (ticketId: string): Promise<AssignmentResponseDTO[]> => {
-  const response = await api.get<AssignmentResponseDTO[]>(`/ticket/${ticketId}/assignments`);
+  const response = await api.get<AssignmentResponseDTO[]>(`/api/v1/ticket/${ticketId}/assignments`);
   return response.data;
 };
 
 export const createTicket = async (payload: TicketCreateDTO): Promise<TicketResponseDTO> => {
-  const response = await api.post<TicketResponseDTO>('/ticket/', payload);
+  const response = await api.post<TicketResponseDTO>('/api/v1/ticket/', payload);
   return response.data;
 };
 
 export const deleteTicket = async (id: string): Promise<boolean> => {
-  const response = await api.delete<boolean>(`/ticket/${id}`);
+  const response = await api.delete<boolean>(`/api/v1/ticket/${id}`);
   return response.data;
 };
 
 export const acknowledgeTicket = async (id: string): Promise<TicketResponseDTO> => {
   // Matching FastAPI backend spelling: /acknowldege
-  const response = await api.post<TicketResponseDTO>(`/ticket/${id}/acknowldege`);
+  const response = await api.post<TicketResponseDTO>(`/api/v1/ticket/${id}/acknowldege`);
   return response.data;
 };
 
 export const completeTicket = async (id: string): Promise<TicketResponseDTO> => {
-  const response = await api.post<TicketResponseDTO>(`/ticket/${id}/complete`);
+  const response = await api.post<TicketResponseDTO>(`/api/v1/ticket/${id}/complete`);
   return response.data;
 };
 
 export const forwardTicket = async ({ id, payload }: { id: string; payload: ReassignmentDTO }): Promise<AssignmentResponseDTO> => {
-  const response = await api.post<AssignmentResponseDTO>(`/ticket/${id}/forward`, payload);
+  const response = await api.post<AssignmentResponseDTO>(`/api/v1/ticket/${id}/forward`, payload);
   return response.data;
 };
 
 export const escalateTicket = async ({ id, payload }: { id: string; payload: ReassignmentDTO }): Promise<AssignmentResponseDTO> => {
-  const response = await api.post<AssignmentResponseDTO>(`/ticket/${id}/escalate`, payload);
+  const response = await api.post<AssignmentResponseDTO>(`/api/v1/ticket/${id}/escalate`, payload);
   return response.data;
 };
 

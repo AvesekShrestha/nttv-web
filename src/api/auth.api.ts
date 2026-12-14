@@ -6,12 +6,13 @@ import type {
   AuthResponse,
   OTPResendDTO,
   OTPVerifyDTO,
+  AuthUser,
 } from "../types/auth.type";
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const { data } = await api.post<AuthResponse>(
-      "/auth/login",
+      "/api/v1/auth/login",
       credentials,
     );
 
@@ -20,26 +21,9 @@ export const authService = {
 
   async register(credentials: RegisterCredentials): Promise<AuthUser> {
     const { data } = await api.post<AuthUser>(
-      "/auth/register",
+      "/api/v1/auth/register",
       credentials,
     );
-
-    return data;
-  },
-
-  async verifyOtp(email: string, otp: string): Promise<boolean> {
-    const { data } = await api.post<boolean>("/auth/verify-otp", {
-      email,
-      otp,
-    });
-
-    return data;
-  },
-
-  async resendOtp(email: string): Promise<boolean> {
-    const { data } = await api.post<boolean>("/auth/resend-otp", {
-      email,
-    });
 
     return data;
   },
@@ -47,18 +31,18 @@ export const authService = {
   async refresh(): Promise<Pick<AuthResponse, "access_token">> {
     const { data } = await refreshClient.post<
       Pick<AuthResponse, "access_token">
-    >("/auth/refresh");
+    >("/api/v1/auth/refresh");
 
     return data;
   },
 
   async logout(): Promise<void> {
-    await api.post("/auth/logout");
+    await api.post("/api/v1/auth/logout");
   },
 
   async resendOtp(payload: OTPResendDTO): Promise<boolean> {
     const { data } = await api.post<boolean>(
-      "/auth/resend-otp",
+      "/api/v1/auth/resend-otp",
       payload,
     );
 
@@ -67,7 +51,7 @@ export const authService = {
 
   async verifyOtp(payload: OTPVerifyDTO): Promise<boolean> {
     const { data } = await api.post<boolean>(
-      "/auth/verify-otp",
+      "/api/v1/auth/verify-otp",
       payload,
     );
 

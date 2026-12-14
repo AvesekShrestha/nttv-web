@@ -26,11 +26,35 @@ import {
   Share2,
   TrendingUp,
   CheckCheck,
+  Paperclip,
+  ExternalLink,
 } from "lucide-react";
 import DashboardCard from "@/components/custom/DashboardCard";
 import { Button } from "@/components/ui/button";
 import { ReassignmentModal } from "@/components/custom/ReassignmentModal";
 import type { SelectedTeamAssignment } from "@/components/custom/ReassignmentModal";
+
+const GATEWAY_BASE_URL =
+  import.meta.env.VITE_API_GATEWAY_URL || "http://localhost:8080";
+
+function resolveAttachmentUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+  const base = GATEWAY_BASE_URL.replace(/\/+$/, "");
+  const path = url.startsWith("/") ? url : `/${url}`;
+  return `${base}${path}`;
+}
+
+function getAttachmentLabel(url: string): string {
+  try {
+    const pathname = new URL(url, GATEWAY_BASE_URL).pathname;
+    const rawName = pathname.split("/").filter(Boolean).pop();
+    return rawName ? decodeURIComponent(rawName) : "View Attachment";
+  } catch {
+    return "View Attachment";
+  }
+}
 
 export default function TicketDetail() {
   const { id } = useParams<{ id: string }>();
@@ -114,6 +138,10 @@ export default function TicketDetail() {
   const activities = ticket.activities ?? [];
   const categoryName = categoryNameMap.get(ticket.category_id) ?? ticket.category_id;
   const createdByName = userNameMap.get(ticket.created_by) ?? ticket.created_by;
+  const attachmentHref = ticket.attachment_url
+    ? resolveAttachmentUrl(ticket.attachment_url)
+    : null;
+  const attachmentLabel = attachmentHref ? getAttachmentLabel(attachmentHref) : null;
 
   const canClaim = eligibility?.can_claim ?? false;
   const isResponsibleAgent = assignment?.responsible_agent_id === currentUser?.id;
@@ -299,6 +327,24 @@ export default function TicketDetail() {
           <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
             {ticket.description || "No description provided for this ticket."}
           </p>
+
+          {attachmentHref && (
+            <div className="pt-2">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+                Attachment
+              </p>
+              <a
+                href={attachmentHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors"
+              >
+                <Paperclip className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="truncate max-w-xs sm:max-w-md">{attachmentLabel}</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </a>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
             <div>Created By: <span className="text-slate-800 dark:text-slate-200">{createdByName}</span></div>

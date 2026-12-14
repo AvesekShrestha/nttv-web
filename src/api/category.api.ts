@@ -11,7 +11,7 @@ import type { PaginatedResponse } from '@/types/pagination.type';
 export const fetchCategories = async (
   query: CategoryQueryDTO
 ): Promise<PaginatedResponse<CategoryResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<CategoryResponseDTO>>('/category/', {
+  const response = await api.get<PaginatedResponse<CategoryResponseDTO>>('/api/v1/category/', {
     params: {
       page: query.page,
       limit: query.limit,
@@ -30,7 +30,7 @@ export const useCategoriesQuery = (query: CategoryQueryDTO) => {
 };
 
 export const fetchCategoryById = async (id: string): Promise<CategoryResponseDTO> => {
-  const response = await api.get<CategoryResponseDTO>(`/category/${id}`);
+  const response = await api.get<CategoryResponseDTO>(`/api/v1/category/${id}`);
   return response.data;
 };
 
@@ -46,7 +46,7 @@ export const useCreateCategoryMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: CategoryCreateDTO) => {
-      const response = await api.post<CategoryResponseDTO>('/category/', payload);
+      const response = await api.post<CategoryResponseDTO>('/api/v1/category/', payload);
       return response.data;
     },
     onSuccess: () => {
@@ -59,7 +59,7 @@ export const useUpdateCategoryMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, payload }: { id: string; payload: CategoryUpdateDTO }) => {
-      const response = await api.patch<CategoryResponseDTO>(`/category/${id}`, payload);
+      const response = await api.patch<CategoryResponseDTO>(`/api/v1/category/${id}`, payload);
       return response.data;
     },
     onSuccess: (_, variables) => {
@@ -73,7 +73,7 @@ export const useDeleteCategoryMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const response = await api.delete<boolean>(`/category/${id}`);
+      const response = await api.delete<boolean>(`/api/v1/category/${id}`);
       return response.data;
     },
     onSuccess: () => {

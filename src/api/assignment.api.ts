@@ -8,12 +8,12 @@ import type {
 import type { PaginatedResponse } from "@/types/pagination.type";
 
 export const fetchAssignmentById = async (assignmentId: string): Promise<AssignmentResponseDTO> => {
-  const response = await api.get<AssignmentResponseDTO>(`/assignment/${assignmentId}`);
+  const response = await api.get<AssignmentResponseDTO>(`/api/v1/assignment/${assignmentId}`);
   return response.data;
 };
 
 export const fetchAssignments = async (query?: AssignmentQueryDTO): Promise<PaginatedResponse<AssignmentResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<AssignmentResponseDTO>>(`/assignment`, {
+  const response = await api.get<PaginatedResponse<AssignmentResponseDTO>>(`/api/v1/assignment`, {
     params: {
       page: query?.page,
       limit: query?.limit,
@@ -25,7 +25,7 @@ export const fetchAssignments = async (query?: AssignmentQueryDTO): Promise<Pagi
 };
 
 export const checkClaimEligibility = async (assignmentId: string): Promise<ClaimEligibilityResponse> => {
-  const response = await api.get<ClaimEligibilityResponse>(`/assignment/${assignmentId}/claim-eligibility`);
+  const response = await api.get<ClaimEligibilityResponse>(`/api/v1/assignment/${assignmentId}/claim-eligibility`);
   return response.data;
 };
 

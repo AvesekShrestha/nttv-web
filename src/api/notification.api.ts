@@ -14,7 +14,7 @@ import type {
 export const fetchNotifications = async (
   query: NotificationQueryDTO
 ): Promise<NotificationResponseDTO[]> => {
-  const response = await api.get<NotificationResponseDTO[]>("/notification/", {
+  const response = await api.get<NotificationResponseDTO[]>("/api/v1/notification/", {
     params: {
       user_id: query.user_id,
       is_read: query.is_read,
@@ -31,7 +31,7 @@ export const fetchNotificationById = async (
   notificationId: string
 ): Promise<NotificationResponseDTO> => {
   const response = await api.get<NotificationResponseDTO>(
-    `/notification/${notificationId}`
+    `/api/v1/notification/${notificationId}`
   );
 
   return response.data;
@@ -41,7 +41,7 @@ export const fetchNotificationById = async (
 export const markNotificationAsRead = async (
   notificationId: string
 ): Promise<void> => {
-  await api.patch(`/notification/${notificationId}/read`);
+  await api.patch(`/api/v1/notification/${notificationId}/read`);
 };
 
 // Fetch all notifications

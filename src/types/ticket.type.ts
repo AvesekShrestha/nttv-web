@@ -4,9 +4,11 @@ export type TicketStatus =
   | "NEW"
   | "INPROCESS"
   | "ASSIGNED"
+  | "FORWARDED"
+  | "ESCALATED"
   | "RESOLVED"
-  | "CLOSED"
-  | "INPROCESS";
+  | "COMPLETED"
+  | "CLOSED";
 
 export interface TicketActivityResponseDTO {
   id: string;
@@ -26,6 +28,7 @@ export interface TicketResponseDTO {
   category_id: string;
   created_by: string;
   current_assignment_id: string | null;
+  attachment_url: string | null;
   activities: TicketActivityResponseDTO[];
   created_at: string | null;
   updated_at: string | null;
