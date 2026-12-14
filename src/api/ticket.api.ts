@@ -98,7 +98,7 @@ export const useCreateTicketMutation = () => {
   return useMutation({
     mutationFn: (payload: TicketCreateDTO) => createTicket(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['tickets', 'performance'] });
     },
   });
 };
@@ -109,7 +109,7 @@ export const useDeleteTicketMutation = () => {
   return useMutation({
     mutationFn: (id: string) => deleteTicket(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['tickets', ] });
     },
   });
 };

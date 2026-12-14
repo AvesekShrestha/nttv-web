@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Tag,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { fetchCategories } from "@/api/category.api";
@@ -118,17 +119,23 @@ export function CreateTeamPage() {
     setFormError("");
 
     if (!formData.name.trim()) {
-      setFormError("Enter a team name.");
+      const message = "Enter a team name.";
+      setFormError(message);
+      toast.error(message);
       return;
     }
 
     if (!formData.description.trim()) {
-      setFormError("Enter a team description.");
+      const message = "Enter a team description.";
+      setFormError(message);
+      toast.error(message);
       return;
     }
 
     if (!selectedCategory || !selectedCategory.is_active) {
-      setFormError("Select an active category.");
+      const message = "Select an active category.";
+      setFormError(message);
+      toast.error(message);
       return;
     }
 
@@ -140,8 +147,22 @@ export function CreateTeamPage() {
       },
       {
         onSuccess: (team) => {
+          const responseWithMessage = team as typeof team & {
+            message?: string;
+          };
+
+          toast.success(
+            typeof responseWithMessage.message === "string" &&
+              responseWithMessage.message.trim()
+              ? responseWithMessage.message
+              : "Team created successfully.",
+          );
+
           // Open the new team so members can be added immediately.
           navigate(`/dashboard/teams/${encodeURIComponent(team.id)}`);
+        },
+        onError: (err) => {
+          toast.error(getErrorMessage(err));
         },
       },
     );

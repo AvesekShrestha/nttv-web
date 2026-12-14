@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Users, ShieldCheck, Headphones, CheckCircle2, Layers, UserPlus } from "lucide-react";
 import type { Column } from "@/types/table.type";
 import type { UserResponseDTO, UserQueryDTO } from "@/types/user.type";
-import { useUsersQuery } from "@/api/user.api";
+import { useUsersQuery, useUserStatsQuery } from "@/api/user.api";
 
 export function UserPage() {
   const navigate = useNavigate();
@@ -31,13 +31,10 @@ export function UserPage() {
   };
 
   const { data: response, isLoading } = useUsersQuery(queryParams);
+  const { totalUsers, activeUsers, agentsCount, adminsCount } = useUserStatsQuery();
 
   const users = response?.items || [];
   const totalCount = response?.total || 0;
-
-  const activeCount = users.filter((u) => u.is_active).length;
-  const agentCount = users.filter((u) => u.role === "AGENT").length;
-  const adminCount = users.filter((u) => u.role === "ADMIN").length;
 
   const filters: FilterConfig[] = [
     {
@@ -134,14 +131,16 @@ export function UserPage() {
       header: "Status",
       cell: (user) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${user.is_active
-            ? "text-emerald-600 dark:text-emerald-400"
-            : "text-slate-500 dark:text-slate-400"
-            }`}
+          className={`inline-flex items-center gap-2 text-xs font-medium ${
+            user.is_active
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-slate-500 dark:text-slate-400"
+          }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${user.is_active ? "bg-emerald-500" : "bg-slate-400"
-              }`}
+            className={`w-2 h-2 rounded-full ${
+              user.is_active ? "bg-emerald-500" : "bg-slate-400"
+            }`}
           />
           {user.is_active ? "Active" : "Inactive"}
         </span>
@@ -159,7 +158,6 @@ export function UserPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <h1 className="text-2xl font-bold tracking-tight">Users Management</h1>
         <Button
@@ -171,12 +169,12 @@ export function UserPage() {
         </Button>
       </div>
 
-      {/* Metric Cards at the Top */}
+      {/* Global Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <DashboardCard icon={Users} title="Total Users" value={totalCount} />
-        <DashboardCard icon={CheckCircle2} title="Active Users" value={activeCount} />
-        <DashboardCard icon={Headphones} title="Agents" value={agentCount} />
-        <DashboardCard icon={ShieldCheck} title="Admins" value={adminCount} />
+        <DashboardCard icon={Users} title="Total Users" value={totalUsers} />
+        <DashboardCard icon={CheckCircle2} title="Active Users" value={activeUsers} />
+        <DashboardCard icon={Headphones} title="Agents" value={agentsCount} />
+        <DashboardCard icon={ShieldCheck} title="Admins" value={adminsCount} />
       </div>
 
       {/* Search & Filter Bar */}

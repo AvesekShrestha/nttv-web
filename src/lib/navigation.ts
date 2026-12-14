@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Ticket,
   Users,
-  Settings,
   Tags,
   UsersRound,
   PlusCircle,
@@ -37,12 +36,6 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
         { title: "Categories", url: "/dashboard/categories", icon: Tags },
       ],
     },
-    {
-      label: "Preferences",
-      items: [
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
-      ],
-    },
   ],
 
   supervisor: [
@@ -60,7 +53,6 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
       label: "Management",
       items: [
         { title: "Teams", url: "/dashboard/teams", icon: UsersRound },
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
       ],
     },
   ],
@@ -86,12 +78,6 @@ export const navigationConfig: Record<UserRole, NavigationGroup[]> = {
         { title: "Create Ticket", url: "/dashboard/tickets/new", icon: PlusCircle },
         { title: "My Tickets", url: "/dashboard/tickets", icon: Ticket },
         { title: "Notifications", url: "/dashboard/notifications", icon: Bell },
-      ],
-    },
-    {
-      label: "Preferences",
-      items: [
-        { title: "Settings", url: "/dashboard/settings", icon: Settings },
       ],
     },
   ],

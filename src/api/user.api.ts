@@ -33,6 +33,25 @@ export const useUsersQuery = (query: UserQueryDTO) => {
   });
 };
 
+export const useUserStatsQuery = () => {
+  const totalQuery = useUsersQuery({ page: 1, limit: 1 });
+  const activeQuery = useUsersQuery({ page: 1, limit: 1, is_active: true });
+  const agentsQuery = useUsersQuery({ page: 1, limit: 1, role: "AGENT" });
+  const adminsQuery = useUsersQuery({ page: 1, limit: 1, role: "ADMIN" });
+
+  return {
+    totalUsers: totalQuery.data?.total ?? 0,
+    activeUsers: activeQuery.data?.total ?? 0,
+    agentsCount: agentsQuery.data?.total ?? 0,
+    adminsCount: adminsQuery.data?.total ?? 0,
+    isLoading:
+      totalQuery.isLoading ||
+      activeQuery.isLoading ||
+      agentsQuery.isLoading ||
+      adminsQuery.isLoading,
+  };
+};
+
 export const fetchUserById = async (id: string): Promise<UserResponseDTO> => {
   const response = await api.get<UserResponseDTO>(`/api/v1/user/${id}`);
   return response.data;
