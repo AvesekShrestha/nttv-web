@@ -8,17 +8,9 @@ import {
   ArrowRight,
   ArrowLeft,
   Send,
-  FolderUp,
-  Tag,
-  Layers,
-  type LucideIcon,
-  Bug,
-  CreditCard,
-  HelpCircle,
-  Sparkles,
-  Wrench
+  Check,
 } from 'lucide-react';
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button';
 import { useCreateTicketMutation } from '@/api/ticket.api';
 import { useCategoriesQuery } from '@/api/category.api';
 import type { TicketPriority } from '@/types/ticket.type';
@@ -28,7 +20,9 @@ export type PriorityId = 'low' | 'medium' | 'high' | 'urgent';
 interface PriorityOption {
   id: PriorityId;
   label: string;
+  description: string;
   value: TicketPriority;
+  dotColor: string;
 }
 
 interface TicketFormData {
@@ -36,7 +30,6 @@ interface TicketFormData {
   description: string;
   category_id: string;
   priority: TicketPriority;
-  level: string;
   file: File | null;
 }
 
@@ -46,25 +39,41 @@ interface FormErrors {
   category_id?: string;
 }
 
-const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
-  bug: Bug,
-  billing: CreditCard,
-  feature: Sparkles,
-  technical: Wrench,
-  other: HelpCircle,
-};
-
 const PRIORITIES: PriorityOption[] = [
-  { id: 'low', label: 'Low', value: 'LOW' },
-  { id: 'medium', label: 'Medium', value: 'MEDIUM' },
-  { id: 'high', label: 'High', value: 'HIGH' },
-  { id: 'urgent', label: 'Urgent', value: 'CRITICAL' },
+  {
+    id: 'low',
+    label: 'Low',
+    description: 'Minor inquiry or request',
+    value: 'LOW',
+    dotColor: 'bg-slate-400',
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    description: 'Standard service issue',
+    value: 'MEDIUM',
+    dotColor: 'bg-blue-500',
+  },
+  {
+    id: 'high',
+    label: 'High',
+    description: 'Degraded performance',
+    value: 'HIGH',
+    dotColor: 'bg-amber-500',
+  },
+  {
+    id: 'urgent',
+    label: 'Urgent',
+    description: 'Critical outage or blocker',
+    value: 'CRITICAL',
+    dotColor: 'bg-rose-500',
+  },
 ];
 
 const STEPS = [
-  { id: 1, title: 'Category & Priority', subtitle: 'Select inquiry scope' },
-  { id: 2, title: 'Details & Context', subtitle: 'Fill in ticket information' },
-  { id: 3, title: 'Review & Submit', subtitle: 'Confirm before creating ticket' },
+  { id: 1, title: 'Category & Priority', subtitle: 'Scope & urgency' },
+  { id: 2, title: 'Ticket Details', subtitle: 'Subject & description' },
+  { id: 3, title: 'Review & Submit', subtitle: 'Final confirmation' },
 ];
 
 export function CreateTicketPage() {
@@ -80,7 +89,6 @@ export function CreateTicketPage() {
     description: '',
     category_id: '',
     priority: 'LOW',
-    level: 'L1',
     file: null,
   });
 
@@ -95,11 +103,9 @@ export function CreateTicketPage() {
   };
 
   const handleCategoryChange = (catId: string) => {
-    const selectedCat = categories.find((c) => c.id === catId);
     setFormData((prev) => ({
       ...prev,
       category_id: catId,
-      level: selectedCat ? selectedCat.name : prev.level,
     }));
     if (errors.category_id) {
       setErrors((prev) => ({ ...prev, category_id: undefined }));
@@ -128,7 +134,6 @@ export function CreateTicketPage() {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
-  // Explicitly triggered only when clicking Confirm & Create Ticket on Step 3
   const handleFinalSubmit = () => {
     if (!validateStep(1) || !validateStep(2)) return;
 
@@ -147,223 +152,286 @@ export function CreateTicketPage() {
   };
 
   const selectedCategoryObj = categories.find((c) => c.id === formData.category_id);
-  const categoryKey = selectedCategoryObj?.name.toLowerCase() || '';
-  const CategoryIcon = CATEGORY_ICON_MAP[categoryKey] || FolderUp;
+  const selectedPriorityObj = PRIORITIES.find((p) => p.value === formData.priority);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 gap-6 text-slate-900 dark:text-slate-100 transition-colors">
-      <div className="w-full flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
+    <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
+      {/* Full-Width Top Header */}
+      <div className="w-full flex items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={() => navigate(-1)}
-            className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800 cursor-pointer transition-colors"
+            className="h-8 w-8 shrink-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-lg border border-slate-200/80 dark:border-slate-800 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">Create New Ticket</h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-              Submit an internal support ticket to the engineering team
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+              Create New Ticket
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Submit a support request to the engineering team
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">Step {currentStep} of {STEPS.length}</span>
-          <div className="w-24 bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-            <div
-              className="bg-indigo-600 dark:bg-indigo-500 h-full transition-all duration-300"
-              style={{ width: `${(currentStep / STEPS.length) * 100}%` }}
-            />
-          </div>
-        </div>
+
+        <span className="text-xs font-medium text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
+          Step {currentStep} / {STEPS.length}
+        </span>
       </div>
 
-      <div className="flex-1 flex items-center justify-center">
-        <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm dark:shadow-2xl overflow-hidden transition-colors">
-          <div className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-
-            {/* LEFT SIDEBAR: Steps & Scope */}
-            <div className="lg:col-span-4 bg-slate-50/70 dark:bg-slate-950/50 p-6 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-              <div className="space-y-4">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Progress</h2>
-                <div className="space-y-3">
-                  {STEPS.map((s) => {
-                    const isActive = s.id === currentStep;
-                    const isDone = s.id < currentStep;
-                    return (
-                      <div
-                        key={s.id}
-                        onClick={() => isDone && setCurrentStep(s.id)}
-                        className={`relative flex items-start gap-3 p-3 rounded-xl transition-all ${isDone ? 'cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-800/60' : ''
-                          } ${isActive ? 'bg-slate-100 dark:bg-slate-800 font-semibold text-indigo-600 dark:text-indigo-400' : ''}`}
-                      >
-                        {isActive && (
-                          <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-indigo-600 dark:bg-indigo-500" />
-                        )}
-                        <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5 ${isDone
-                            ? 'bg-emerald-600 text-white'
+      {/* Optical Center Container with Slightly Larger Card */}
+      <div className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto py-6 lg:pb-16">
+        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:h-[570px]">
+            {/* LEFT RAIL: Minimal Stepper */}
+            <div className="lg:col-span-4 bg-slate-50/60 dark:bg-slate-950/40 p-5 sm:p-6 lg:p-8 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
+              <div className="space-y-2.5">
+                {STEPS.map((s) => {
+                  const isActive = s.id === currentStep;
+                  const isDone = s.id < currentStep;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={!isDone}
+                      onClick={() => isDone && setCurrentStep(s.id)}
+                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${
+                        isDone
+                          ? 'cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
+                          : 'cursor-default'
+                      } ${
+                        isActive
+                          ? 'bg-white dark:bg-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-800'
+                          : ''
+                      }`}
+                    >
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${
+                          isDone
+                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                             : isActive
-                              ? 'bg-indigo-600 text-white shadow-sm'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                            }`}
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {isDone ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : s.id}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-medium truncate ${
+                            isActive
+                              ? 'text-slate-900 dark:text-white font-semibold'
+                              : isDone
+                                ? 'text-slate-700 dark:text-slate-300'
+                                : 'text-slate-400 dark:text-slate-500'
+                          }`}
                         >
-                          {isDone ? '✓' : s.id}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-semibold ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
-                            {s.title}
-                          </p>
-                          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{s.subtitle}</p>
-                        </div>
+                          {s.title}
+                        </p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                          {s.subtitle}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-                {currentStep > 1 && selectedCategoryObj && (
-                  <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2 mt-6">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Selected Scope</p>
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-                        <CategoryIcon className="w-4 h-4" />
+              {/* Subtle Scope Footer on Desktop */}
+              <div className="hidden lg:block pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Category</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[160px]">
+                    {selectedCategoryObj?.name || '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Priority</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
+                    <span className={`w-1.5 h-1.5 rounded-full ${selectedPriorityObj?.dotColor}`} />
+                    {selectedPriorityObj?.label}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT CONTENT: Fixed Height Pane with Pinned Footer */}
+            <div className="lg:col-span-8 flex flex-col justify-between h-full min-h-[450px] lg:min-h-0">
+              {/* Scrollable Form Body */}
+              <div className="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10">
+                {/* STEP 1: Category & Priority */}
+                {currentStep === 1 && (
+                  <div className="space-y-6">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Category & Priority
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Select the department category and urgency level.
+                      </p>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="space-y-2">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Service Category
+                        </label>
+                        <select
+                          value={formData.category_id}
+                          onChange={(e) => handleCategoryChange(e.target.value)}
+                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 cursor-pointer transition-all"
+                        >
+                          <option value="" disabled>
+                            Choose a category...
+                          </option>
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                        {errors.category_id && (
+                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.category_id}
+                          </p>
+                        )}
                       </div>
-                      <div>
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{selectedCategoryObj.name}</p>
-                        <p className="text-[10px] text-slate-400 font-mono">ID: {selectedCategoryObj.id}</p>
+
+                      <div className="space-y-2.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Priority Level
+                        </label>
+                        <div
+                          role="radiogroup"
+                          aria-label="Priority Level"
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                        >
+                          {PRIORITIES.map((p) => {
+                            const isSelected = formData.priority === p.value;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                onClick={() =>
+                                  setFormData((prev) => ({ ...prev, priority: p.value }))
+                                }
+                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${
+                                  isSelected
+                                    ? 'border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60'
+                                    : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`w-2 h-2 rounded-full shrink-0 ${p.dotColor}`}
+                                    />
+                                    <span
+                                      className={`text-xs font-semibold ${
+                                        isSelected
+                                          ? 'text-slate-900 dark:text-white'
+                                          : 'text-slate-700 dark:text-slate-200'
+                                      }`}
+                                    >
+                                      {p.label}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-4">
+                                    {p.description}
+                                  </p>
+                                </div>
+
+                                {/* Neutral Radio Indicator */}
+                                <span
+                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                                    isSelected
+                                      ? 'border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200'
+                                      : 'border-slate-300 dark:border-slate-700 group-hover:border-slate-400 dark:group-hover:border-slate-500'
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-slate-950" />
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
                 )}
-              </div>
-            </div>
 
-            {/* RIGHT CONTENT: Step Container (Plain Div to avoid accidental form submits) */}
-            <div className="lg:col-span-8 p-6 lg:p-8 flex flex-col justify-between">
-              <div className="space-y-6 flex flex-col h-full justify-between">
-
-                <div>
-                  {/* STEP 1: Category & Priority */}
-                  {currentStep === 1 && (
-                    <div className="space-y-5">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Select Category & Priority</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Choose the service category and ticket priority level</p>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
-                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                            <Tag className="w-4 h-4 text-indigo-500" /> Category
-                          </label>
-                          <select
-                            value={formData.category_id}
-                            onChange={(e) => handleCategoryChange(e.target.value)}
-                            className="w-full h-11 px-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium cursor-pointer transition-all"
-                          >
-                            <option value="" disabled className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 py-1">Select a category...</option>
-                            {categories.map((cat) => (
-                              <option key={cat.id} value={cat.id} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 py-1">
-                                {cat.name} ({cat.id})
-                              </option>
-                            ))}
-                          </select>
-                          {errors.category_id && (
-                            <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 mt-1">
-                              <AlertCircle className="w-3.5 h-3.5" /> {errors.category_id}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
-                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                            <Layers className="w-4 h-4 text-indigo-500" /> Ticket Level / Tag
-                          </label>
-                          <select
-                            value={formData.level}
-                            onChange={(e) => setFormData((prev) => ({ ...prev, level: e.target.value }))}
-                            className="w-full h-11 px-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium cursor-pointer transition-all"
-                          >
-                            {categories.map((cat) => (
-                              <option key={`lvl-${cat.id}`} value={cat.name} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 py-1">
-                                {cat.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
-                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                            Priority Level
-                          </label>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            {PRIORITIES.map((p) => {
-                              const isSelected = formData.priority === p.value;
-                              return (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  onClick={() => setFormData((prev) => ({ ...prev, priority: p.value }))}
-                                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-center cursor-pointer ${isSelected
-                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                    }`}
-                                >
-                                  {p.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
+                {/* STEP 2: Details & Context */}
+                {currentStep === 2 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Ticket Details
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Describe the issue clearly for faster resolution.
+                      </p>
                     </div>
-                  )}
 
-                  {/* STEP 2: Details & Context */}
-                  {currentStep === 2 && (
                     <div className="space-y-4">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Ticket Information</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Provide detailed notes so our engineers can assist</p>
-                      </div>
-
-                      <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Subject / Title</label>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Subject
+                        </label>
                         <input
                           type="text"
                           name="title"
                           value={formData.title}
                           onChange={handleInputChange}
-                          placeholder="e.g. Voice Ticket 3"
-                          className="w-full h-11 px-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium transition-all"
+                          placeholder="Brief summary of the issue"
+                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all"
                         />
-                        {errors.title && <p className="text-xs text-rose-500 dark:text-rose-400">{errors.title}</p>}
+                        {errors.title && (
+                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.title}
+                          </p>
+                        )}
                       </div>
 
-                      <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Description</label>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Description
+                        </label>
                         <textarea
                           name="description"
-                          rows={4}
+                          rows={5}
                           value={formData.description}
                           onChange={handleInputChange}
-                          placeholder="e.g. Voice Ticket 3 description"
-                          className="w-full p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium resize-none transition-all"
+                          placeholder="Steps to reproduce, expected behavior, and affected service..."
+                          className="w-full p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 resize-none transition-all"
                         />
-                        {errors.description && <p className="text-xs text-rose-500 dark:text-rose-400">{errors.description}</p>}
+                        {errors.description && (
+                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.description}
+                          </p>
+                        )}
                       </div>
 
-                      <div className="bg-slate-50/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                      <div>
                         {!formData.file ? (
-                          <label className="flex items-center gap-3 p-3 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl cursor-pointer hover:border-indigo-500 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all">
-                            <UploadCloud className="w-5 h-5 text-indigo-500 shrink-0" />
-                            <div>
-                              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Attach screenshot or error log</p>
-                              <p className="text-[10px] text-slate-400">PNG, JPG, PDF up to 10MB</p>
+                          <label className="flex items-center justify-between px-4 py-3 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                            <div className="flex items-center gap-2.5">
+                              <UploadCloud className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span className="text-xs text-slate-600 dark:text-slate-300">
+                                Attach file{' '}
+                                <span className="text-slate-400">(optional, up to 10MB)</span>
+                              </span>
                             </div>
+                            <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                              Browse
+                            </span>
                             <input
                               type="file"
                               className="hidden"
@@ -374,10 +442,12 @@ export function CreateTicketPage() {
                             />
                           </label>
                         ) : (
-                          <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                             <div className="flex items-center gap-2 overflow-hidden">
-                              <FileText className="w-4 h-4 text-indigo-500 shrink-0" />
-                              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">{formData.file.name}</span>
+                              <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+                                {formData.file.name}
+                              </span>
                             </div>
                             <button
                               type="button"
@@ -390,94 +460,103 @@ export function CreateTicketPage() {
                         )}
                       </div>
                     </div>
-                  )}
+                  </div>
+                )}
 
-                  {/* STEP 3: Review & Submit */}
-                  {currentStep === 3 && (
-                    <div className="space-y-4">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Review Ticket Details</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Confirm the exact payload before dispatching</p>
-                      </div>
-
-                      <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 font-mono text-xs">
-                        <div className="grid grid-cols-2 gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
-                          <div>
-                            <span className="text-slate-400 uppercase text-[10px] block">Category Name</span>
-                            <span className="text-slate-800 dark:text-slate-200 font-semibold">{selectedCategoryObj?.name || 'N/A'}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 uppercase text-[10px] block">Category ID</span>
-                            <span className="text-slate-600 dark:text-slate-400">{formData.category_id}</span>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
-                          <div>
-                            <span className="text-slate-400 uppercase text-[10px] block">Priority</span>
-                            <span className="text-slate-800 dark:text-slate-200 font-semibold">{formData.priority}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 uppercase text-[10px] block">Level / Tag</span>
-                            <span className="text-slate-600 dark:text-slate-400">{formData.level}</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1">
-                          <span className="text-slate-400 uppercase text-[10px] block">Title (title)</span>
-                          <p className="text-slate-800 dark:text-slate-200 font-sans font-medium">{formData.title}</p>
-                        </div>
-
-                        <div className="space-y-1">
-                          <span className="text-slate-400 uppercase text-[10px] block">Description (description)</span>
-                          <p className="text-slate-600 dark:text-slate-300 font-sans text-xs bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 max-h-24 overflow-y-auto whitespace-pre-wrap">
-                            {formData.description}
-                          </p>
-                        </div>
-                      </div>
+                {/* STEP 3: Review & Submit */}
+                {currentStep === 3 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Review & Submit
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Verify your ticket information before submitting.
+                      </p>
                     </div>
-                  )}
-                </div>
 
-                {/* Footer Actions */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between mt-6">
-                  {currentStep > 1 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleBack}
-                      className="cursor-pointer h-10 px-4 text-xs font-medium"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back
-                    </Button>
-                  ) : (
-                    <span />
-                  )}
+                    <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
+                      <div className="grid grid-cols-2 gap-4 p-4">
+                        <div>
+                          <span className="text-[11px] text-slate-400 block">Category</span>
+                          <span className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 block">
+                            {selectedCategoryObj?.name || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-slate-400 block">Priority</span>
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100 mt-0.5">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${selectedPriorityObj?.dotColor}`}
+                            />
+                            {selectedPriorityObj?.label}
+                          </span>
+                        </div>
+                      </div>
 
-                  {currentStep < STEPS.length ? (
-                    <Button
-                      type="button"
-                      onClick={handleNext}
-                      className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium h-10 px-5 text-xs cursor-pointer shadow-sm ml-auto"
-                    >
-                      Continue <ArrowRight className="w-3.5 h-3.5" />
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      onClick={handleFinalSubmit}
-                      disabled={createTicketMutation.isPending}
-                      className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium h-10 px-6 text-xs cursor-pointer shadow-sm ml-auto"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      {createTicketMutation.isPending ? "Creating Ticket..." : "Create Ticket"}
-                    </Button>
-                  )}
-                </div>
+                      <div className="p-4 space-y-1">
+                        <span className="text-[11px] text-slate-400 block">Subject</span>
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {formData.title}
+                        </p>
+                      </div>
 
+                      <div className="p-4 space-y-1">
+                        <span className="text-[11px] text-slate-400 block">Description</span>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                          {formData.description}
+                        </p>
+                      </div>
+
+                      {formData.file && (
+                        <div className="p-4 flex items-center justify-between">
+                          <span className="text-[11px] text-slate-400">Attachment</span>
+                          <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[260px]">
+                            {formData.file.name}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Pinned Bottom Action Bar */}
+              <div className="px-6 sm:px-8 lg:px-10 py-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 flex items-center justify-between shrink-0">
+                {currentStep > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={handleBack}
+                    className="cursor-pointer h-9 px-3.5 text-xs font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back
+                  </Button>
+                ) : (
+                  <span />
+                )}
+
+                {currentStep < STEPS.length ? (
+                  <Button
+                    type="button"
+                    onClick={handleNext}
+                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium h-9 px-5 text-xs rounded-lg cursor-pointer shadow-2xs ml-auto"
+                  >
+                    Continue <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleFinalSubmit}
+                    disabled={createTicketMutation.isPending}
+                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium h-9 px-5 text-xs rounded-lg cursor-pointer shadow-2xs ml-auto"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {createTicketMutation.isPending ? 'Creating...' : 'Create Ticket'}
+                  </Button>
+                )}
               </div>
             </div>
-
           </div>
         </div>
       </div>
