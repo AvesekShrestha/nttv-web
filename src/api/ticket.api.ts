@@ -4,6 +4,10 @@ import type { TicketResponseDTO, TicketQueryDTO, TicketCreateDTO } from "@/types
 import type { ReassignmentDTO, AssignmentResponseDTO } from "@/types/assignment.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 
+export interface CreateTicketInput {
+  payload: TicketCreateDTO;
+  file?: File | null;
+}
 
 export const fetchTickets = async (query: TicketQueryDTO): Promise<PaginatedResponse<TicketResponseDTO>> => {
   const response = await api.get<PaginatedResponse<TicketResponseDTO>>('/api/v1/ticket/', {
@@ -33,8 +37,14 @@ export const fetchTicketAssignments = async (ticketId: string): Promise<Assignme
   return response.data;
 };
 
-export const createTicket = async (payload: TicketCreateDTO): Promise<TicketResponseDTO> => {
-  const response = await api.post<TicketResponseDTO>('/api/v1/ticket/', payload);
+export const createTicket = async ({ payload, file }: CreateTicketInput): Promise<TicketResponseDTO> => {
+  const formData = new FormData();
+  formData.append('payload', JSON.stringify(payload));
+  if (file) {
+    formData.append('file', file);
+  }
+
+  const response = await api.post<TicketResponseDTO>('/api/v1/ticket/', formData);
   return response.data;
 };
 
@@ -44,7 +54,6 @@ export const deleteTicket = async (id: string): Promise<boolean> => {
 };
 
 export const acknowledgeTicket = async (id: string): Promise<TicketResponseDTO> => {
-  // Matching FastAPI backend spelling: /acknowldege
   const response = await api.post<TicketResponseDTO>(`/api/v1/ticket/${id}/acknowldege`);
   return response.data;
 };
@@ -63,8 +72,6 @@ export const escalateTicket = async ({ id, payload }: { id: string; payload: Rea
   const response = await api.post<AssignmentResponseDTO>(`/api/v1/ticket/${id}/escalate`, payload);
   return response.data;
 };
-
-// --- TanStack Query Hooks ---
 
 export const useTicketsQuery = (query: TicketQueryDTO) => {
   return useQuery({
@@ -90,14 +97,13 @@ export const useTicketAssignmentsQuery = (ticketId: string) => {
   });
 };
 
-// --- Mutations ---
-
 export const useCreateTicketMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: TicketCreateDTO) => createTicket(payload),
+    mutationFn: (input: CreateTicketInput) => createTicket(input),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
       queryClient.invalidateQueries({ queryKey: ['tickets', 'performance'] });
     },
   });
@@ -109,7 +115,7 @@ export const useDeleteTicketMutation = () => {
   return useMutation({
     mutationFn: (id: string) => deleteTicket(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tickets', ] });
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
     },
   });
 };

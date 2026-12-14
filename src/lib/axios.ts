@@ -4,7 +4,6 @@ import axios, {
 } from "axios";
 
 import { useAuthStore } from "../store/auth.store";
-import { fetchCurrentUser } from "../api/user.api";
 import type { AuthResponse } from "../types/auth.type";
 
 const BASE_URL = import.meta.env.VITE_BASE_API_URL ?? "http://localhost:8080";
@@ -12,9 +11,6 @@ const BASE_URL = import.meta.env.VITE_BASE_API_URL ?? "http://localhost:8080";
 export const api = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 export const refreshClient = axios.create({
@@ -42,6 +38,12 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
 
+    if (config.data instanceof FormData) {
+      delete config.headers["Content-Type"];
+    } else if (!config.headers["Content-Type"]) {
+      config.headers["Content-Type"] = "application/json";
+    }
+
     return config;
   },
   (error) => Promise.reject(error),
@@ -49,13 +51,29 @@ api.interceptors.request.use(
 
 let refreshPromise: Promise<string> | null = null;
 
+async function refreshAccessToken(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const { data } = await refreshClient.post<AuthResponse>("/api/v1/auth/refresh");
+      const newAccessToken = data.access_token;
+      useAuthStore.setState({
+        accessToken: newAccessToken,
+        isAuthenticated: true,
+      });
+      return newAccessToken;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
 
   async (error: AxiosError<ApiErrorResponse>) => {
-    const originalRequest = error.config as
-      | RetryableRequestConfig
-      | undefined;
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
 
     if (!originalRequest) {
       return Promise.reject(error);
@@ -72,29 +90,9 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      if (!refreshPromise) {
-        refreshPromise = (async () => {
-          const { data } = await refreshClient.post<AuthResponse>("/api/v1/auth/refresh");
-          const newAccessToken = data.access_token;
+      const newAccessToken = await refreshAccessToken();
 
-          useAuthStore.setState({ accessToken: newAccessToken });
-
-          const user = await fetchCurrentUser()
-
-          useAuthStore.setState({
-            user,
-            accessToken: newAccessToken,
-            isAuthenticated: true,
-          });
-
-          return newAccessToken;
-        })().finally(() => {
-          refreshPromise = null;
-        });
-      }
-
-      const newAccessToken = await refreshPromise;
-
+      originalRequest.headers = originalRequest.headers ?? {};
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
       return api(originalRequest);

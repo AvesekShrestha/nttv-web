@@ -37,7 +37,10 @@ interface FormErrors {
   title?: string;
   description?: string;
   category_id?: string;
+  file?: string;
 }
+
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 const PRIORITIES: PriorityOption[] = [
   {
@@ -112,6 +115,21 @@ export function CreateTicketPage() {
     }
   };
 
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0] || null;
+    e.target.value = '';
+
+    if (!selectedFile) return;
+
+    if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
+      setErrors((prev) => ({ ...prev, file: 'File size must be 10MB or less' }));
+      return;
+    }
+
+    setErrors((prev) => ({ ...prev, file: undefined }));
+    setFormData((prev) => ({ ...prev, file: selectedFile }));
+  };
+
   const validateStep = (step: number): boolean => {
     const newErrors: FormErrors = {};
     if (step === 1 && !formData.category_id) {
@@ -119,6 +137,9 @@ export function CreateTicketPage() {
     } else if (step === 2) {
       if (!formData.title.trim()) newErrors.title = 'Title is required';
       if (!formData.description.trim()) newErrors.description = 'Description is required';
+      if (formData.file && formData.file.size > MAX_FILE_SIZE_BYTES) {
+        newErrors.file = 'File size must be 10MB or less';
+      }
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -137,18 +158,22 @@ export function CreateTicketPage() {
   const handleFinalSubmit = () => {
     if (!validateStep(1) || !validateStep(2)) return;
 
-    const payload = {
-      title: formData.title,
-      description: formData.description,
-      priority: formData.priority,
-      category_id: formData.category_id,
-    };
-
-    createTicketMutation.mutate(payload, {
-      onSuccess: () => {
-        navigate('/dashboard/tickets');
+    createTicketMutation.mutate(
+      {
+        payload: {
+          title: formData.title.trim(),
+          description: formData.description.trim(),
+          priority: formData.priority,
+          category_id: formData.category_id,
+        },
+        file: formData.file,
       },
-    });
+      {
+        onSuccess: () => {
+          navigate('/dashboard/tickets');
+        },
+      }
+    );
   };
 
   const selectedCategoryObj = categories.find((c) => c.id === formData.category_id);
@@ -156,7 +181,6 @@ export function CreateTicketPage() {
 
   return (
     <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Full-Width Top Header */}
       <div className="w-full flex items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <Button
@@ -183,11 +207,9 @@ export function CreateTicketPage() {
         </span>
       </div>
 
-      {/* Optical Center Container with Slightly Larger Card */}
       <div className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto py-6 lg:pb-16">
         <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-12 lg:h-[570px]">
-            {/* LEFT RAIL: Minimal Stepper */}
             <div className="lg:col-span-4 bg-slate-50/60 dark:bg-slate-950/40 p-5 sm:p-6 lg:p-8 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
               <div className="space-y-2.5">
                 {STEPS.map((s) => {
@@ -199,36 +221,32 @@ export function CreateTicketPage() {
                       type="button"
                       disabled={!isDone}
                       onClick={() => isDone && setCurrentStep(s.id)}
-                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${
-                        isDone
+                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${isDone
                           ? 'cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
                           : 'cursor-default'
-                      } ${
-                        isActive
+                        } ${isActive
                           ? 'bg-white dark:bg-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-800'
                           : ''
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${
-                          isDone
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${isDone
                             ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                             : isActive
                               ? 'bg-blue-600 text-white'
                               : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                        }`}
+                          }`}
                       >
                         {isDone ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : s.id}
                       </span>
                       <div className="min-w-0">
                         <p
-                          className={`text-xs font-medium truncate ${
-                            isActive
+                          className={`text-xs font-medium truncate ${isActive
                               ? 'text-slate-900 dark:text-white font-semibold'
                               : isDone
                                 ? 'text-slate-700 dark:text-slate-300'
                                 : 'text-slate-400 dark:text-slate-500'
-                          }`}
+                            }`}
                         >
                           {s.title}
                         </p>
@@ -241,7 +259,6 @@ export function CreateTicketPage() {
                 })}
               </div>
 
-              {/* Subtle Scope Footer on Desktop */}
               <div className="hidden lg:block pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                   <span>Category</span>
@@ -259,11 +276,8 @@ export function CreateTicketPage() {
               </div>
             </div>
 
-            {/* RIGHT CONTENT: Fixed Height Pane with Pinned Footer */}
             <div className="lg:col-span-8 flex flex-col justify-between h-full min-h-[450px] lg:min-h-0">
-              {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10">
-                {/* STEP 1: Category & Priority */}
                 {currentStep === 1 && (
                   <div className="space-y-6">
                     <div>
@@ -321,11 +335,10 @@ export function CreateTicketPage() {
                                 onClick={() =>
                                   setFormData((prev) => ({ ...prev, priority: p.value }))
                                 }
-                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${
-                                  isSelected
+                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${isSelected
                                     ? 'border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60'
                                     : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
-                                }`}
+                                  }`}
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
@@ -333,11 +346,10 @@ export function CreateTicketPage() {
                                       className={`w-2 h-2 rounded-full shrink-0 ${p.dotColor}`}
                                     />
                                     <span
-                                      className={`text-xs font-semibold ${
-                                        isSelected
+                                      className={`text-xs font-semibold ${isSelected
                                           ? 'text-slate-900 dark:text-white'
                                           : 'text-slate-700 dark:text-slate-200'
-                                      }`}
+                                        }`}
                                     >
                                       {p.label}
                                     </span>
@@ -347,13 +359,11 @@ export function CreateTicketPage() {
                                   </p>
                                 </div>
 
-                                {/* Neutral Radio Indicator */}
                                 <span
-                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                                    isSelected
+                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${isSelected
                                       ? 'border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200'
                                       : 'border-slate-300 dark:border-slate-700 group-hover:border-slate-400 dark:group-hover:border-slate-500'
-                                  }`}
+                                    }`}
                                 >
                                   {isSelected && (
                                     <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-slate-950" />
@@ -368,7 +378,6 @@ export function CreateTicketPage() {
                   </div>
                 )}
 
-                {/* STEP 2: Details & Context */}
                 {currentStep === 2 && (
                   <div className="space-y-5">
                     <div>
@@ -419,7 +428,7 @@ export function CreateTicketPage() {
                         )}
                       </div>
 
-                      <div>
+                      <div className="space-y-1.5">
                         {!formData.file ? (
                           <label className="flex items-center justify-between px-4 py-3 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                             <div className="flex items-center gap-2.5">
@@ -435,10 +444,7 @@ export function CreateTicketPage() {
                             <input
                               type="file"
                               className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0] || null;
-                                if (file) setFormData((prev) => ({ ...prev, file }));
-                              }}
+                              onChange={handleFileChange}
                             />
                           </label>
                         ) : (
@@ -451,19 +457,26 @@ export function CreateTicketPage() {
                             </div>
                             <button
                               type="button"
-                              onClick={() => setFormData((prev) => ({ ...prev, file: null }))}
+                              onClick={() => {
+                                setErrors((prev) => ({ ...prev, file: undefined }));
+                                setFormData((prev) => ({ ...prev, file: null }));
+                              }}
                               className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
                         )}
+                        {errors.file && (
+                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.file}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* STEP 3: Review & Submit */}
                 {currentStep === 3 && (
                   <div className="space-y-5">
                     <div>
@@ -521,7 +534,6 @@ export function CreateTicketPage() {
                 )}
               </div>
 
-              {/* Pinned Bottom Action Bar */}
               <div className="px-6 sm:px-8 lg:px-10 py-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 flex items-center justify-between shrink-0">
                 {currentStep > 1 ? (
                   <Button
