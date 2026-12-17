@@ -234,12 +234,11 @@ export const useTicketsQuery = (
 
 export const useTicketDetailQuery = (id: string) => {
   return useQuery({
-    queryKey: ["ticket", id],
+    queryKey: ["ticket-detail", id],
     queryFn: () => fetchTicketById(id),
     enabled: !!id,
   });
 };
-
 export const useTicketAssignmentsQuery = (ticketId: string) => {
   return useQuery({
     queryKey: ["ticket-assignments", ticketId],

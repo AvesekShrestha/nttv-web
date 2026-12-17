@@ -31,6 +31,7 @@ export interface AssignmentResponseDTO {
 
   primary_agent_id: string | null;
   responsible_agent_id: string | null;
+  responsible_team_id: string | null;
 
   team_recipients: TeamRecipientResponseDTO[];
 

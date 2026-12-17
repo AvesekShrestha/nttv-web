@@ -23,6 +23,9 @@ import {
   useTicketSummaryQuery,
 } from "@/api/analytics.api";
 import { useAuthStore } from "@/store/auth.store";
+import { getPriorityStyle, getStatusStyle } from "@/lib/ticket.style";
+
+const ASSIGNMENT_ROLE = "backup";
 
 export function TicketCenter() {
   const navigate = useNavigate();
@@ -55,7 +58,11 @@ export function TicketCenter() {
     limit: 100,
   });
 
-  const categories = categoriesResponse?.items ?? [];
+  const categories = useMemo(
+    () => categoriesResponse?.items ?? [],
+    [categoriesResponse?.items],
+  );
+
   const categoryNameMap = useMemo(() => {
     const map: Record<string, string> = {};
     categories.forEach((c) => {
@@ -75,7 +82,7 @@ export function TicketCenter() {
       dimension_type: "AGENT",
       dimension_id: user?.id ?? "",
     },
-    isAgent && Boolean(user?.id)
+    isAgent && Boolean(user?.id),
   );
 
   const {
@@ -84,15 +91,16 @@ export function TicketCenter() {
   } = useTicketSummaryQuery({}, isAdmin);
 
   // ----------------------------------------
-  // Live Accurate Ticket Counts (via `total` from /api/v1/ticket/)
+  // Live Accurate Ticket Counts (backup role)
   // ----------------------------------------
   const { data: allTicketsMeta, isLoading: isAllMetaLoading } = useTicketsQuery(
     {
       page: 1,
       limit: 1,
+      assignment_role: ASSIGNMENT_ROLE,
       user_id: scopedUserId,
     },
-    Boolean(user?.id)
+    Boolean(user?.id),
   );
 
   const { data: inProcessMeta, isLoading: isInProcessMetaLoading } =
@@ -101,9 +109,10 @@ export function TicketCenter() {
         page: 1,
         limit: 1,
         status: "INPROCESS",
+        assignment_role: ASSIGNMENT_ROLE,
         user_id: scopedUserId,
       },
-      Boolean(user?.id)
+      Boolean(user?.id),
     );
 
   const { data: completedMeta, isLoading: isCompletedMetaLoading } =
@@ -112,9 +121,10 @@ export function TicketCenter() {
         page: 1,
         limit: 1,
         status: "COMPLETED",
+        assignment_role: ASSIGNMENT_ROLE,
         user_id: scopedUserId,
       },
-      Boolean(user?.id)
+      Boolean(user?.id),
     );
 
   const { data: resolvedMeta, isLoading: isResolvedMetaLoading } =
@@ -123,13 +133,14 @@ export function TicketCenter() {
         page: 1,
         limit: 1,
         status: "RESOLVED",
+        assignment_role: ASSIGNMENT_ROLE,
         user_id: scopedUserId,
       },
-      Boolean(user?.id)
+      Boolean(user?.id),
     );
 
   // ----------------------------------------
-  // Paginated Table Tickets (no hardcoded assignment_role="backup")
+  // Paginated Table Tickets (backup role)
   // ----------------------------------------
   const {
     data: response,
@@ -141,10 +152,11 @@ export function TicketCenter() {
       status: status !== "all" ? status : undefined,
       priority: priority !== "all" ? priority : undefined,
       category_id: categoryId,
+      assignment_role: ASSIGNMENT_ROLE,
       user_id: scopedUserId,
       search: searchQuery || undefined,
     },
-    Boolean(user?.id)
+    Boolean(user?.id),
   );
 
   const tickets = response?.items ?? [];
@@ -204,8 +216,11 @@ export function TicketCenter() {
       },
       options: [
         { label: "All Status", value: "all" },
+        { label: "New", value: "NEW" },
         { label: "Assigned", value: "ASSIGNED" },
         { label: "In Process", value: "INPROCESS" },
+        { label: "Forwarded", value: "FORWARDED" },
+        { label: "Escalated", value: "ESCALATED" },
         { label: "Completed", value: "COMPLETED" },
         { label: "Resolved", value: "RESOLVED" },
         { label: "Closed", value: "CLOSED" },
@@ -263,87 +278,27 @@ export function TicketCenter() {
     },
     {
       header: "Priority",
-      cell: (ticket) => {
-        const priorityConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
-          CRITICAL: {
-            dot: "bg-red-500",
-            text: "text-red-600 dark:text-red-400 font-medium",
-          },
-          HIGH: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          MEDIUM: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          LOW: {
-            dot: "bg-slate-400",
-            text: "text-slate-600 dark:text-slate-400",
-          },
-        };
-
-        const cfg = priorityConfig[ticket.priority] ?? {
-          dot: "bg-slate-400",
-          text: "text-slate-600",
-        };
-
-        return (
-          <span
-            className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}
-          >
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-            {ticket.priority}
-          </span>
-        );
-      },
+      cell: (ticket) => (
+        <span
+          className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-medium rounded-full ring-1 capitalize ${getPriorityStyle(
+            ticket.priority,
+          )}`}
+        >
+          {ticket.priority?.toLowerCase()}
+        </span>
+      ),
     },
     {
       header: "Status",
-      cell: (ticket) => {
-        const statusConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
-          INPROCESS: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          ASSIGNED: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          COMPLETED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          RESOLVED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          CLOSED: {
-            dot: "bg-slate-400",
-            text: "text-slate-500 dark:text-slate-400",
-          },
-        };
-
-        const cfg = statusConfig[ticket.status] ?? {
-          dot: "bg-slate-400",
-          text: "text-slate-500",
-        };
-
-        return (
-          <span
-            className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}
-          >
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-            {ticket.status}
-          </span>
-        );
-      },
+      cell: (ticket) => (
+        <span
+          className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-medium rounded-full ring-1 capitalize ${getStatusStyle(
+            ticket.status,
+          )}`}
+        >
+          {ticket.status?.replace(/_/g, " ").toLowerCase()}
+        </span>
+      ),
     },
     {
       header: "Created Date",
@@ -432,3 +387,4 @@ export function TicketCenter() {
 }
 
 export default TicketCenter;
+

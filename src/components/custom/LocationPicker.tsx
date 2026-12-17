@@ -1,50 +1,49 @@
+import { useEffect, useMemo, useState } from "react";
 import L from "leaflet";
 import {
   MapContainer,
   TileLayer,
   Marker,
+  useMap,
   useMapEvents,
 } from "react-leaflet";
-
 import "leaflet/dist/leaflet.css";
 
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
-
+import markerIcon from "@/assets/marker.jpeg";
 import type { TicketLocationDTO } from "@/types/ticket.type";
-
-// ==================== LEAFLET CONFIG ====================
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
-// ==================== TYPES ====================
 
 interface LocationPickerProps {
   location: TicketLocationDTO | null;
   onLocationChange: (location: TicketLocationDTO) => void;
 }
 
-// ==================== CONSTANTS ====================
+const FALLBACK_CENTER: [number, number] = [27.7172, 85.324];
 
-const DEFAULT_MAP_CENTER: [number, number] = [
-  27.7172,
-  85.324,
-];
+function isValidLatLng(loc: TicketLocationDTO | null): loc is TicketLocationDTO {
+  return (
+    loc !== null &&
+    typeof loc.latitude === "number" &&
+    typeof loc.longitude === "number" &&
+    Number.isFinite(loc.latitude) &&
+    Number.isFinite(loc.longitude)
+  );
+}
 
-// ==================== MAP EVENTS ====================
+function RecenterMap({ center }: { center: [number, number] }) {
+  const map = useMap();
 
-interface MapClickHandlerProps {
-  onLocationChange: (location: TicketLocationDTO) => void;
+  useEffect(() => {
+    map.setView(center, map.getZoom(), { animate: true });
+  }, [center, map]);
+
+  return null;
 }
 
 function MapClickHandler({
   onLocationChange,
-}: MapClickHandlerProps) {
+}: {
+  onLocationChange: (location: TicketLocationDTO) => void;
+}) {
   useMapEvents({
     click(event) {
       onLocationChange({
@@ -57,18 +56,16 @@ function MapClickHandler({
   return null;
 }
 
-// ==================== MARKER ====================
-
-interface LocationMarkerProps {
-  location: TicketLocationDTO;
-  onLocationChange: (location: TicketLocationDTO) => void;
-}
-
 function LocationMarker({
   location,
   onLocationChange,
-}: LocationMarkerProps) {
-  const handleDragEnd = (event: L.LeafletEvent) => {
+  icon,
+}: {
+  location: TicketLocationDTO;
+  onLocationChange: (location: TicketLocationDTO) => void;
+  icon: L.Icon;
+}) {
+  const handleDragEnd = (event: L.DragEndEvent) => {
     const marker = event.target as L.Marker;
     const position = marker.getLatLng();
 
@@ -81,6 +78,7 @@ function LocationMarker({
   return (
     <Marker
       position={[location.latitude, location.longitude]}
+      icon={icon}
       draggable
       eventHandlers={{
         dragend: handleDragEnd,
@@ -89,44 +87,79 @@ function LocationMarker({
   );
 }
 
-// ==================== MAIN COMPONENT ====================
-
 export function LocationPicker({
   location,
   onLocationChange,
 }: LocationPickerProps) {
+  const [userCenter, setUserCenter] = useState<[number, number] | null>(null);
+
+  const customIcon = useMemo(
+    () =>
+      L.icon({
+        iconUrl: markerIcon,
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+        className: "custom-location-marker",
+      }),
+    []
+  );
+
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords: [number, number] = [
+          position.coords.latitude,
+          position.coords.longitude,
+        ];
+        setUserCenter(coords);
+      },
+      () => {
+        // Permission denied or unavailable; keep fallback center
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      }
+    );
+  }, []);
+
+  const validLocation = isValidLatLng(location) ? location : null;
+  const activeCenter: [number, number] = validLocation
+    ? [validLocation.latitude, validLocation.longitude]
+    : userCenter ?? FALLBACK_CENTER;
+
   return (
-    <div className="relative w-full h-[230px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 z-0">
+    <div className="relative h-57.5 w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
       <MapContainer
-        center={
-          location
-            ? [location.latitude, location.longitude]
-            : DEFAULT_MAP_CENTER
-        }
+        center={activeCenter}
         zoom={13}
         scrollWheelZoom
-        className="w-full h-full"
+        className="h-full w-full"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <MapClickHandler
-          onLocationChange={onLocationChange}
-        />
+        <RecenterMap center={activeCenter} />
+        <MapClickHandler onLocationChange={onLocationChange} />
 
-        {location && (
+        {validLocation && (
           <LocationMarker
-            location={location}
+            location={validLocation}
             onLocationChange={onLocationChange}
+            icon={customIcon}
           />
         )}
       </MapContainer>
 
-      {!location && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] pointer-events-none">
-          <span className="bg-white/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-300 text-[10px] px-3 py-1.5 rounded-full shadow-md whitespace-nowrap">
+      {!validLocation && (
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-1000 -translate-x-1/2">
+          <span className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1.5 text-[10px] text-slate-600 shadow-md dark:bg-slate-900/95 dark:text-slate-300">
             Click anywhere to select a location
           </span>
         </div>
@@ -136,3 +169,4 @@ export function LocationPicker({
 }
 
 export default LocationPicker;
+
