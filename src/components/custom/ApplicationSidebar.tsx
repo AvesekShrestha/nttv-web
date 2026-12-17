@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,31 +8,94 @@ import {
   Moon,
   Menu,
   X,
-} from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+} from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useLocation } from "react-router-dom";
 
-import { navigationConfig } from '@/lib/navigation';
-import { useAuthStore } from '@/store/auth.store';
-import { useThemeStore } from '@/store/theme.store';
-import { useNotificationsQuery } from '@/api/notification.api';
-import type { AuthUser, UserRole } from '@/types/auth.type';
-import type { NavigationGroup, NavigationItem } from '@/types/navigation.type';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { Sheet, SheetContent, SheetClose } from '@/components/ui/sheet';
-import ntcLogo from '@/assets/ntc_logo.png';
+import { navigationConfig } from "@/lib/navigation";
+import { useAuthStore } from "@/store/auth.store";
+import { useThemeStore } from "@/store/theme.store";
+import { useNotificationsQuery } from "@/api/notification.api";
+import type { AuthUser, UserRole } from "@/types/auth.type";
+import type { NavigationGroup, NavigationItem } from "@/types/navigation.type";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Sheet, SheetContent, SheetClose } from "@/components/ui/sheet";
+import ntcLogo from "@/assets/ntc_logo.png";
 
-const PROFILE_ROUTE = '/dashboard/profile';
+const PROFILE_ROUTE = "/dashboard/profile";
 
 const isNotificationNavItem = (item: NavigationItem): boolean => {
   const normalizedUrl = item.url.toLowerCase();
   const normalizedTitle = item.title.toLowerCase();
 
   return (
-    normalizedUrl.includes('notification') ||
-    normalizedTitle.includes('notification')
+    normalizedUrl.includes("notification") ||
+    normalizedTitle.includes("notification")
   );
 };
+
+// Keep parent nav items active on nested routes (e.g. /dashboard/tickets/create)
+// without marking the root /dashboard item active on every sub-page.
+const isNavItemActive = (currentPath: string, itemUrl: string): boolean => {
+  if (currentPath === itemUrl) return true;
+  if (itemUrl === "/" || itemUrl === "/dashboard") return false;
+  return currentPath.startsWith(`${itemUrl}/`);
+};
+
+const getInitials = (name: string): string => {
+  const parts = name
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
+
+interface BrandMarkProps {
+  compact?: boolean;
+  showText?: boolean;
+  showSubtitle?: boolean;
+}
+
+const BrandMark: React.FC<BrandMarkProps> = ({
+  compact = false,
+  showText = true,
+  showSubtitle = false,
+}) => (
+  <div className="flex items-center gap-2.5 overflow-hidden">
+    <div
+      className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sidebar-accent to-muted p-1.5 ring-1 ring-primary/20 shadow-xs ${
+        compact ? "h-8 w-8" : "h-10 w-10"
+      }`}
+    >
+      <img
+        src={ntcLogo}
+        alt="NTC Logo"
+        className="h-full w-full object-contain"
+      />
+    </div>
+
+    {showText && (
+      <div className="flex flex-col leading-none truncate">
+        <span
+          className={`whitespace-nowrap font-bold tracking-tight text-foreground truncate ${
+            compact ? "text-[17px]" : "text-base"
+          }`}
+        >
+          Nepal
+          <span className="text-sidebar-accent-foreground">Telecom</span>
+        </span>
+        {showSubtitle && (
+          <span className="mt-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+            Portal
+          </span>
+        )}
+      </div>
+    )}
+  </div>
+);
 
 export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -56,44 +119,51 @@ export const ApplicationSidebar: React.FC = () => {
           limit: 100,
           offset: 0,
         }
-      : undefined
+      : undefined,
   );
 
   const unreadCount = unreadNotifications.length;
 
   const userRole: UserRole =
-    (user?.role?.toLowerCase() as UserRole) || 'customer';
+    (user?.role?.toLowerCase() as UserRole) || "customer";
 
   const navigationGroups: NavigationGroup[] =
     navigationConfig[userRole] || navigationConfig.customer;
 
-  const username = user?.username || 'Guest User';
-  const userEmail = user?.email || 'guest@example.com';
-
-  const userAvatar = `https://api.dicebear.com/7.x/initials/svg?seed=${username}&backgroundColor=2563eb&textColor=ffffff`;
+  const username = user?.username || "Guest User";
+  const userEmail = user?.email || "guest@example.com";
+  const userInitials = getInitials(username);
 
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = location.pathname;
 
+  // Attach listeners only while the profile menu is open.
   useEffect(() => {
+    if (!isProfileMenuOpen) return;
+
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(event.target as Node)
-      ) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsProfileMenuOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsProfileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isProfileMenuOpen]);
 
-  // Close the mobile drawer when the route changes.
+  // Close transient menus on navigation.
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
@@ -108,242 +178,215 @@ export const ApplicationSidebar: React.FC = () => {
 
   const sidebarContent = (
     <aside
-      className={`relative md:sticky md:top-0 flex flex-col h-dvh shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all duration-300 ease-in-out select-none ${
-        isMobile ? 'w-full' : isSidebarCollapsed ? 'w-20' : 'w-64'
+      className={`relative z-40 flex h-dvh shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300 ease-in-out md:sticky md:top-0 ${
+        isMobile ? "w-full" : isSidebarCollapsed ? "w-20" : "w-64"
       }`}
     >
       {/* Sidebar Header */}
-      <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200 dark:border-slate-800/80 shrink-0">
-        <div className="flex items-center gap-3 overflow-hidden">
-          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-slate-100 dark:from-blue-500/15 dark:to-slate-800 ring-1 ring-blue-500/20 dark:ring-blue-400/20 p-1.5 shadow-xs shrink-0">
-            <img
-              src={ntcLogo}
-              alt="NTC Logo"
-              className="w-full h-full object-contain"
-            />
-          </div>
-
-          {!isSidebarCollapsed && (
-            <div className="flex flex-col leading-none truncate">
-              <span className="font-bold text-base text-slate-900 dark:text-white tracking-tight truncate">
-                Nepal<span className="text-blue-600 dark:text-blue-400">Telecom</span>
-              </span>
-              <span className="text-[10px] font-medium tracking-widest text-slate-400 dark:text-slate-500 uppercase mt-1">
-                Portal
-              </span>
-            </div>
-          )}
-        </div>
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+        <BrandMark showText={!isSidebarCollapsed} showSubtitle />
 
         {/* Desktop Collapse Button */}
         {!isMobile && (
           <button
             type="button"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className={`flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/65 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 ${
+            onClick={() => setIsCollapsed((prev) => !prev)}
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-sidebar text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground ${
               isSidebarCollapsed
-                ? 'absolute -right-3.5 top-5 z-20 shadow-md bg-white dark:bg-slate-800'
-                : ''
+                ? "absolute -right-3.5 top-4.5 z-50 shadow-md"
+                : ""
             }`}
-            aria-label={
-              isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
-            }
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {isCollapsed ? (
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="h-4 w-4" />
             ) : (
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" />
             )}
           </button>
         )}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 py-4 px-3 space-y-6 overflow-y-auto">
-        {navigationGroups.map(
-          (group: NavigationGroup, groupIdx: number) => (
-            <div key={groupIdx} className="space-y-1">
-              {!isSidebarCollapsed && group.label && (
-                <h3 className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
-                  {group.label}
-                </h3>
-              )}
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+        {navigationGroups.map((group: NavigationGroup, groupIdx: number) => (
+          <div key={group.label ?? groupIdx} className="space-y-1">
+            {!isSidebarCollapsed && group.label && (
+              <h3 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.label}
+              </h3>
+            )}
 
-              {group.items.map((item: NavigationItem) => {
-                const Icon = item.icon;
-                const isActive = currentPath === item.url;
-                const isNotificationItem = isNotificationNavItem(item);
+            {group.items.map((item: NavigationItem) => {
+              const Icon = item.icon;
+              const isActive = isNavItemActive(currentPath, item.url);
+              const isNotificationItem = isNotificationNavItem(item);
 
-                const badgeValue = isNotificationItem
-                  ? unreadCount > 0
-                    ? unreadCount
-                    : undefined
-                  : item.badge;
+              const badgeValue = isNotificationItem
+                ? unreadCount > 0
+                  ? unreadCount
+                  : undefined
+                : item.badge;
 
-                return (
-                  <button
-                    key={item.url}
-                    type="button"
-                    onClick={() => {
-                      navigate(item.url);
-                      setIsMobileMenuOpen(false);
-                      setIsProfileMenuOpen(false);
-                    }}
-                    title={
-                      isSidebarCollapsed ? item.title : undefined
-                    }
-                    className={`relative flex items-center w-full h-11 px-3.5 rounded-lg font-medium text-sm transition-all duration-200 group ${
+              return (
+                <button
+                  key={item.url}
+                  type="button"
+                  onClick={() => {
+                    navigate(item.url);
+                    setIsMobileMenuOpen(false);
+                    setIsProfileMenuOpen(false);
+                  }}
+                  title={isSidebarCollapsed ? item.title : undefined}
+                  aria-label={isSidebarCollapsed ? item.title : undefined}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`group relative flex h-11 w-full items-center rounded-lg text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:bottom-2.5 before:left-0 before:top-2.5 before:w-1 before:rounded-r-full before:bg-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  } ${
+                    isSidebarCollapsed
+                      ? "justify-center px-0"
+                      : "justify-start px-3.5"
+                  }`}
+                >
+                  <Icon
+                    className={`h-5 w-5 shrink-0 transition-colors duration-200 ${
                       isActive
-                        ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-blue-500 before:rounded-r-full'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
-                    } ${
-                      isSidebarCollapsed
-                        ? 'justify-center px-0'
-                        : 'justify-start'
+                        ? "text-sidebar-accent-foreground"
+                        : "text-muted-foreground group-hover:text-foreground"
                     }`}
-                  >
-                    <Icon
-                      className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
-                        isActive
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                  />
+
+                  {!isSidebarCollapsed && (
+                    <span className="ml-3 truncate">{item.title}</span>
+                  )}
+
+                  {badgeValue !== undefined && (
+                    <span
+                      className={`flex items-center justify-center rounded-full font-semibold transition-colors ${
+                        isNotificationItem
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-primary/25"
+                          : "bg-primary text-primary-foreground"
+                      } ${
+                        isSidebarCollapsed
+                          ? "absolute right-1.5 top-1.5 h-4 min-w-4 px-1 text-[10px]"
+                          : "ml-auto px-2 py-0.5 text-xs tabular-nums"
                       }`}
-                    />
-
-                    {!isSidebarCollapsed && (
-                      <span className="ml-3 truncate">
-                        {item.title}
-                      </span>
-                    )}
-
-                    {badgeValue !== undefined && (
-                      <span
-                        className={`flex items-center justify-center font-semibold rounded-full transition-colors ${
-                          isNotificationItem
-                            ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300/80 dark:bg-blue-500/20 dark:text-blue-300 dark:ring-blue-400/30'
-                            : 'bg-blue-500 text-white'
-                        } ${
-                          isSidebarCollapsed
-                            ? 'absolute top-1.5 right-1.5 min-w-4 h-4 px-1 text-[10px]'
-                            : 'ml-auto px-2 py-0.5 text-xs tabular-nums'
-                        }`}
-                      >
-                        {isNotificationItem &&
-                        typeof badgeValue === 'number' &&
-                        badgeValue > 99
-                          ? '99+'
-                          : badgeValue}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )
-        )}
+                    >
+                      {isNotificationItem &&
+                      typeof badgeValue === "number" &&
+                      badgeValue > 99
+                        ? "99+"
+                        : badgeValue}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* User Profile Section */}
       <div
-        className="relative p-3 border-t border-slate-200 dark:border-slate-800/80 shrink-0"
+        className="relative shrink-0 border-t border-sidebar-border p-3"
         ref={menuRef}
       >
         {isProfileMenuOpen && (
           <div
-            className={`absolute bottom-full mb-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl shadow-2xl p-1.5 z-50 text-slate-700 dark:text-slate-300 animate-in fade-in slide-in-from-bottom-2 duration-150 ${
-              isSidebarCollapsed ? 'left-14 w-48' : 'left-3 right-3'
+            role="menu"
+            className={`absolute z-50 rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg animate-in fade-in duration-150 ${
+              isSidebarCollapsed
+                ? "bottom-3 left-full ml-2 w-52 slide-in-from-left-2"
+                : "bottom-full left-3 right-3 mb-3 slide-in-from-bottom-2"
             }`}
           >
-            <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700/50 mb-1">
-              <p className="text-xs font-semibold text-slate-900 dark:text-white">
+            <div className="mb-1 border-b border-border px-3 py-2">
+              <p className="truncate text-xs font-semibold text-foreground">
                 {username}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="truncate text-[11px] text-muted-foreground">
                 {userEmail}
               </p>
             </div>
 
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setIsProfileMenuOpen(false);
                 setIsMobileMenuOpen(false);
                 navigate(PROFILE_ROUTE);
               }}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
+              className="flex w-full items-center rounded-md px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
-              <User className="w-4 h-4 mr-2.5 text-slate-500 dark:text-slate-400" />
+              <User className="mr-2.5 h-4 w-4 text-muted-foreground" />
               View Profile
             </button>
 
-            {/* Theme Toggle */}
             <button
               type="button"
-              onClick={() => {
-                toggleTheme();
-              }}
-              className="flex items-center justify-between w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
+              role="menuitem"
+              onClick={toggleTheme}
+              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <span className="flex items-center">
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 mr-2.5 text-amber-400" />
+                {theme === "dark" ? (
+                  <Sun className="mr-2.5 h-4 w-4 text-warning" />
                 ) : (
-                  <Moon className="w-4 h-4 mr-2.5 text-blue-600" />
+                  <Moon className="mr-2.5 h-4 w-4 text-primary" />
                 )}
-
-                {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                {theme === "dark" ? "Light Mode" : "Dark Mode"}
               </span>
 
-              <span className="text-[10px] uppercase bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300">
+              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
                 {theme}
               </span>
             </button>
 
-            <div className="my-1 border-t border-slate-100 dark:border-slate-700/50" />
+            <div className="my-1 border-t border-border" />
 
-            {/* Logout */}
             <button
               type="button"
+              role="menuitem"
               onClick={handleLogout}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 transition-colors"
+              className="flex w-full items-center rounded-md px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
             >
-              <LogOut className="w-4 h-4 mr-2.5 text-red-500 dark:text-red-400" />
+              <LogOut className="mr-2.5 h-4 w-4 text-destructive" />
               Log Out
             </button>
           </div>
         )}
 
-        {/* Profile Button */}
+        {/* Profile Trigger */}
         <button
           type="button"
-          onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-          className={`flex items-center w-full p-2 rounded-xl transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 group ${
-            isProfileMenuOpen
-              ? 'bg-slate-100 dark:bg-slate-800'
-              : ''
-          } ${
-            isSidebarCollapsed
-              ? 'justify-center'
-              : 'justify-start'
-          }`}
+          onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+          title={isSidebarCollapsed ? username : undefined}
+          aria-expanded={isProfileMenuOpen}
+          aria-haspopup="menu"
+          className={`group flex w-full items-center rounded-xl p-2 transition-colors duration-200 hover:bg-accent ${
+            isProfileMenuOpen ? "bg-accent" : ""
+          } ${isSidebarCollapsed ? "justify-center" : "justify-start"}`}
         >
           <div className="relative shrink-0">
-            <img
-              src={userAvatar}
-              alt={username}
-              className="w-9 h-9 rounded-lg object-cover ring-2 ring-slate-200 dark:ring-slate-700/50 group-hover:ring-blue-500/50 transition-all"
-            />
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground ring-2 ring-border transition-all group-hover:ring-primary/50"
+            >
+              {userInitials}
+            </div>
 
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-white dark:ring-slate-900" />
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-sidebar" />
           </div>
 
           {!isSidebarCollapsed && (
-            <div className="ml-3 text-left overflow-hidden">
-              <h4 className="text-sm font-medium text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors">
+            <div className="ml-3 overflow-hidden text-left">
+              <h4 className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-sidebar-accent-foreground">
                 {username}
               </h4>
-
-              <p className="text-xs text-slate-500 dark:text-slate-400 capitalize truncate">
+              <p className="truncate text-xs capitalize text-muted-foreground">
                 {userRole}
               </p>
             </div>
@@ -355,64 +398,49 @@ export const ApplicationSidebar: React.FC = () => {
 
   return (
     <>
-      {/* Mobile Top Header Bar (dedicated layout space) */}
+      {/* Mobile Top Header Bar */}
       {isMobile && (
-        <header className="sticky top-0 z-40 grid h-14 w-full shrink-0 grid-cols-3 items-center border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/90 md:hidden">
-          {/* Left: Hamburger Button */}
+        <header className="sticky top-0 z-40 grid h-14 w-full shrink-0 grid-cols-3 items-center border-b border-sidebar-border bg-sidebar/90 px-3 backdrop-blur-md md:hidden">
           <div className="flex items-center justify-start">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={isMobileMenuOpen}
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 transition-all duration-150 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-foreground active:scale-95"
             >
               <Menu className="h-5 w-5 stroke-[2.25]" />
               {unreadCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-500 dark:ring-slate-900"
+                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-sidebar"
                 />
               )}
             </button>
           </div>
 
-          {/* Center: Brand Logo & Title */}
-          <div className="flex items-center justify-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-slate-100 p-1.5 ring-1 ring-blue-500/20 shadow-xs dark:from-blue-500/15 dark:to-slate-800 dark:ring-blue-400/20">
-              <img
-                src={ntcLogo}
-                alt="NTC Logo"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <span className="whitespace-nowrap text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">
-              Nepal<span className="text-blue-600 dark:text-blue-400">Telecom</span>
-            </span>
+          <div className="flex items-center justify-center">
+            <BrandMark compact />
           </div>
 
-          {/* Right: Balanced Spacer */}
           <div className="flex items-center justify-end" />
         </header>
       )}
 
       {/* Mobile Sidebar Drawer */}
       {isMobile ? (
-        <Sheet
-          open={isMobileMenuOpen}
-          onOpenChange={setIsMobileMenuOpen}
-        >
+        <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
           <SheetContent
             side="left"
             showCloseButton={false}
-            className="w-64 max-w-[85vw] p-0 bg-white dark:bg-slate-900"
+            className="w-64 max-w-[85vw] bg-sidebar p-0"
           >
             <SheetClose
               render={
                 <button
                   type="button"
                   aria-label="Close navigation menu"
-                  className="absolute right-3 top-4 z-[60] flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  className="absolute right-3 top-4 z-[60] flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 />
               }
             >
@@ -423,7 +451,6 @@ export const ApplicationSidebar: React.FC = () => {
           </SheetContent>
         </Sheet>
       ) : (
-        /* Desktop Sidebar */
         sidebarContent
       )}
     </>

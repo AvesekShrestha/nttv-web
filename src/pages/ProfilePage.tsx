@@ -10,6 +10,10 @@ import {
   RefreshCw,
   Award,
   Hash,
+  Copy,
+  Check,
+  Calendar,
+  Sparkles,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
@@ -54,6 +58,20 @@ const getErrorMessage = (err: unknown, fallback: string) => {
   return error.response?.data?.message || fallback;
 };
 
+const formatDateTime = (value?: string) => {
+  if (!value) return "N/A";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "N/A";
+
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
 // ==================== PROFILE PAGE ====================
 
 export function ProfilePage() {
@@ -70,13 +88,13 @@ export function ProfilePage() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [attemptsUsed, setAttemptsUsed] = useState(0);
+  const [copiedId, setCopiedId] = useState(false);
 
   const isSending = resendOtpMutation.isPending;
   const isVerifying = verifyOtpMutation.isPending;
 
   const email = user?.email || "";
   const isVerified = Boolean(user?.is_active);
-
   const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
 
   // ==================== OTP SESSION SYNC ====================
@@ -117,7 +135,35 @@ export function ProfilePage() {
 
   if (!user) return null;
 
-  // ==================== REQUEST OTP ====================
+  // ==================== HANDLERS ====================
+
+  const handleCopyId = async () => {
+    const textToCopy = String(user.id ?? "");
+    if (!textToCopy) return;
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(textToCopy);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
+    } catch {
+      // Fallback for HTTP / non-secure contexts
+      const textArea = document.createElement("textarea");
+      textArea.value = textToCopy;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-9999px";
+      textArea.style.top = "-9999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+    }
+
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 1800);
+  };
 
   const handleRequestCode = async () => {
     if (!email || isSending || resendCooldown > 0) return;
@@ -155,8 +201,6 @@ export function ProfilePage() {
       );
     }
   };
-
-  // ==================== VERIFY OTP ====================
 
   const handleVerifyCode = async (
     e: React.FormEvent<HTMLFormElement>,
@@ -206,15 +250,12 @@ export function ProfilePage() {
       await queryClient.invalidateQueries({
         queryKey: ["users"],
       });
-
     } catch (err) {
       handleFailedAttempt(
         getErrorMessage(err, "Invalid verification code"),
       );
     }
   };
-
-  // ==================== FAILED ATTEMPT ====================
 
   const handleFailedAttempt = (message: string) => {
     const storageKey = getStorageKey(email);
@@ -242,295 +283,397 @@ export function ProfilePage() {
   // ==================== UI ====================
 
   return (
-    <div className="min-h-screen bg-slate-50/80 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Full-Width Top Bar */}
-
-      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0">
-            {initials}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-10 text-slate-900 dark:text-slate-100 transition-colors">
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* ==================== HERO PROFILE CARD ==================== */}
+        <section className="relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          {/* Decorative Banner */}
+          <div className="relative h-28 sm:h-32 w-full bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 dark:from-indigo-700 dark:via-blue-700 dark:to-slate-900 overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 opacity-20"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle at 20% 50%, rgba(255,255,255,0.6) 0%, transparent 45%), radial-gradient(circle at 80% 20%, rgba(255,255,255,0.45) 0%, transparent 40%)",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 opacity-[0.08]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+                backgroundSize: "28px 28px",
+              }}
+            />
           </div>
 
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-lg font-semibold tracking-tight">
-                {user.username}
-              </h1>
-
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isVerified
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
-                  }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${isVerified ? "bg-emerald-500" : "bg-amber-500"
+          {/* Profile Identity Row */}
+          <div className="px-6 sm:px-8 pb-7">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 -mt-12 sm:-mt-14 relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
+                {/* Elevated Avatar (stays overlapping the banner) */}
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center text-3xl sm:text-4xl font-bold tracking-tight ring-4 ring-white dark:ring-slate-900 shadow-lg shrink-0 select-none">
+                  {initials}
+                  <span
+                    title={isVerified ? "Verified Account" : "Pending Verification"}
+                    className={`absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full ring-4 ring-white dark:ring-slate-900 shadow-sm ${
+                      isVerified
+                        ? "bg-emerald-500 text-white"
+                        : "bg-amber-500 text-white"
                     }`}
-                />
+                  >
+                    {isVerified ? (
+                      <CheckCircle2 className="w-4 h-4" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                    )}
+                  </span>
+                </div>
 
-                {isVerified ? "Email Verified" : "Email Unverified"}
-              </span>
-            </div>
+                {/* Name, Email & Badges (pushed down below the blue banner) */}
+                <div className="space-y-1.5 sm:pt-16">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                      {user.username}
+                    </h1>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {user.email}
-            </p>
-          </div>
-        </div>
-      </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold rounded-full ${
+                        isVerified
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/25"
+                          : "bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/25"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isVerified ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                        }`}
+                      />
+                      {isVerified ? "Verified" : "Unverified"}
+                    </span>
+                  </div>
 
-      {/* 2-Column Content */}
-
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Account Information */}
-
-        <section className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
-          <div className="px-6 py-4">
-            <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-              Account Information
-            </h2>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Your portal identity, access role, and timestamps
-            </p>
-          </div>
-
-          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <User className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Username</span>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{user.email}</span>
+                  </p>
+                </div>
               </div>
 
-              <p className="text-[14px] font-medium">
-                {user.username}
-              </p>
-            </div>
+              {/* Right Quick Chips (aligned with the username row) */}
+              <div className="flex flex-wrap items-center gap-2 sm:pt-16">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <Shield className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  {user.role}
+                </span>
 
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Mail className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Email Address</span>
+                {user.level && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {user.level}
+                  </span>
+                )}
               </div>
-
-              <p className="text-[14px] font-medium">
-                {user.email}
-              </p>
             </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Shield className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Role</span>
-              </div>
-
-              <p className="text-[13px] font-semibold uppercase tracking-wide">
-                {user.role}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Award className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Level</span>
-              </div>
-
-              <p className="text-[13px] font-medium">
-                {user.level || "N/A"}
-              </p>
-            </div>
-
-            <div className="space-y-1 sm:col-span-2">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Hash className="w-3.5 h-3.5 text-indigo-500" />
-                <span>User ID</span>
-              </div>
-
-              <p className="text-xs font-mono text-slate-600 dark:text-slate-300">
-                {user.id}
-              </p>
-            </div>
-          </div>
-
-          <div className="px-6 py-3.5 bg-slate-50/60 dark:bg-slate-950/40 rounded-b-xl flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 font-mono">
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              Created:{" "}
-              {user.created_at
-                ? new Date(user.created_at).toLocaleString()
-                : "N/A"}
-            </span>
-
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              Updated:{" "}
-              {user.updated_at
-                ? new Date(user.updated_at).toLocaleString()
-                : "N/A"}
-            </span>
           </div>
         </section>
 
-        {/* Email Verification */}
+        {/* ==================== 2-COLUMN CONTENT ==================== */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          {/* Account Information */}
+          <section className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Account Details
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Your portal identity, access level, and system metadata
+                </p>
+              </div>
+            </div>
 
-        <aside className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
-          <div className="px-5 py-4 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Email Verification
-            </h3>
-
-            {secondsLeft > 0 && !isVerified && (
-              <span className="inline-flex items-center gap-1 text-xs font-mono font-medium text-indigo-600 dark:text-indigo-400">
-                <Clock className="w-3.5 h-3.5" />
-                {formatSeconds(secondsLeft)}
-              </span>
-            )}
-          </div>
-
-          <div className="p-5 space-y-4">
-            {isVerified ? (
-              <div className="flex items-start gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    Verified Account
-                  </p>
-
-                  <p className="text-xs text-emerald-600/90 dark:text-emerald-400/90 leading-relaxed">
-                    Your email ownership is confirmed and active.
-                  </p>
+            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Username Tile */}
+              <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Username
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                      {user.username}
+                    </p>
+                  </div>
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
 
-                  <p>
-                    Verify{" "}
-                    <span className="font-medium text-slate-900 dark:text-white">
+              {/* Email Tile */}
+              <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Email Address
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
                       {user.email}
-                    </span>{" "}
-                    with a 6-digit one-time code (valid for 5 minutes).
-                  </p>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Role Tile */}
+              <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                    <Shield className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Access Role
+                    </p>
+                    <p className="text-sm font-semibold uppercase tracking-wide text-slate-900 dark:text-slate-100 mt-0.5">
+                      {user.role}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Level Tile */}
+              <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Level
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                      {user.level || "N/A"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* User ID Tile */}
+              <div className="sm:col-span-2 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-3 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <Hash className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      User ID
+                    </p>
+                    <p className="text-xs sm:text-[13px] font-mono text-slate-700 dark:text-slate-300 truncate mt-0.5">
+                      {user.id}
+                    </p>
+                  </div>
                 </div>
 
-                {/* OTP Input */}
-
-                {otpSent && (
-                  <form
-                    onSubmit={handleVerifyCode}
-                    className="space-y-3 pt-1"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label
-                          htmlFor="profile-otp"
-                          className="font-medium text-slate-600 dark:text-slate-400"
-                        >
-                          Enter 6-digit code
-                        </label>
-
-                        {attemptsUsed > 0 && !isLocked && (
-                          <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                            {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
-                          </span>
-                        )}
-                      </div>
-
-                      <input
-                        id="profile-otp"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        disabled={
-                          isVerifying || isLocked || secondsLeft <= 0
-                        }
-                        value={otpCode}
-                        onChange={(e) => {
-                          setOtpCode(
-                            e.target.value.replace(/\D/g, "").slice(0, 6),
-                          );
-                          setOtpError("");
-                        }}
-                        placeholder="000000"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-center font-mono text-base tracking-[0.35em] text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
-                      />
-                    </div>
-
-                    <Button
-                      type="submit"
-                      disabled={
-                        isVerifying ||
-                        isLocked ||
-                        secondsLeft <= 0 ||
-                        otpCode.length < 6
-                      }
-                      className="w-full h-9 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer"
-                    >
-                      {isVerifying ? "Verifying..." : "Confirm Code"}
-                    </Button>
-                  </form>
-                )}
-
-                {/* OTP Error */}
-
-                {otpError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 leading-relaxed"
-                  >
-                    {otpError}
-                  </div>
-                )}
-
-                {/* Request / Resend OTP */}
-
-                <Button
+                <button
                   type="button"
-                  variant={otpSent ? "outline" : "default"}
-                  disabled={isSending || resendCooldown > 0}
-                  onClick={handleRequestCode}
-                  className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${!otpSent
-                    ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                    : "border-slate-200 dark:border-slate-700"
-                    }`}
+                  onClick={handleCopyId}
+                  className="cursor-pointer inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all"
+                  title="Copy User ID"
                 >
-                  {otpSent ? (
+                  {copiedId ? (
                     <>
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""
-                          }`}
-                      />
-
-                      {isSending
-                        ? "Sending..."
-                        : resendCooldown > 0
-                          ? `Resend in ${resendCooldown}s`
-                          : "Request New Code"}
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Copied
+                      </span>
                     </>
                   ) : (
                     <>
-                      <Send className="w-3.5 h-3.5" />
-
-                      {isSending
-                        ? "Sending Code..."
-                        : "Send Verification Code"}
+                      <Copy className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Copy</span>
                     </>
                   )}
-                </Button>
+                </button>
+              </div>
+            </div>
 
-                {isLocked && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400">
-                    Maximum verification attempts reached. Request a new
-                    code when the resend cooldown expires.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        </aside>
+            {/* Footer Timestamps */}
+            <div className="px-6 py-3.5 bg-slate-50/80 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                Created: {formatDateTime(user.created_at)}
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                Updated: {formatDateTime(user.updated_at)}
+              </span>
+            </div>
+          </section>
+
+          {/* Email Verification Card */}
+          <aside className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Security & Verification
+              </h3>
+
+              {secondsLeft > 0 && !isVerified && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/60 dark:border-indigo-500/20 text-[11px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                  <Clock className="w-3 h-3" />
+                  {formatSeconds(secondsLeft)}
+                </span>
+              )}
+            </div>
+
+            <div className="p-5 space-y-4">
+              {isVerified ? (
+                <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50/50 dark:from-emerald-500/10 dark:to-teal-500/5 border border-emerald-200/70 dark:border-emerald-500/20 p-5 text-center space-y-3">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-8 ring-emerald-500/5">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">
+                      Email Verified
+                    </p>
+                    <p className="text-xs text-emerald-700/90 dark:text-emerald-400/80 leading-relaxed">
+                      Your email address ownership is confirmed and your account is fully active.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-3 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 p-3.5 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <p>
+                      Verify{" "}
+                      <span className="font-semibold text-amber-950 dark:text-amber-200 break-all">
+                        {user.email}
+                      </span>{" "}
+                      with a 6-digit code. Codes expire after 5 minutes.
+                    </p>
+                  </div>
+
+                  {/* OTP Input Form */}
+                  {otpSent && (
+                    <form
+                      onSubmit={handleVerifyCode}
+                      className="space-y-3 pt-1"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <label
+                            htmlFor="profile-otp"
+                            className="font-medium text-slate-600 dark:text-slate-400"
+                          >
+                            Verification code
+                          </label>
+
+                          {attemptsUsed > 0 && !isLocked && (
+                            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                              {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
+                            </span>
+                          )}
+                        </div>
+
+                        <input
+                          id="profile-otp"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          disabled={
+                            isVerifying || isLocked || secondsLeft <= 0
+                          }
+                          value={otpCode}
+                          onChange={(e) => {
+                            setOtpCode(
+                              e.target.value.replace(/\D/g, "").slice(0, 6),
+                            );
+                            setOtpError("");
+                          }}
+                          placeholder="000000"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-center font-mono text-lg font-semibold tracking-[0.4em] text-slate-900 dark:text-slate-100 outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:opacity-50"
+                        />
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={
+                          isVerifying ||
+                          isLocked ||
+                          secondsLeft <= 0 ||
+                          otpCode.length < 6
+                        }
+                        className="w-full h-10 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs cursor-pointer"
+                      >
+                        {isVerifying ? "Verifying..." : "Confirm Code"}
+                      </Button>
+                    </form>
+                  )}
+
+                  {/* OTP Error */}
+                  {otpError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 leading-relaxed"
+                    >
+                      {otpError}
+                    </div>
+                  )}
+
+                  {/* Request / Resend OTP */}
+                  <Button
+                    type="button"
+                    variant={otpSent ? "outline" : "default"}
+                    disabled={isSending || resendCooldown > 0}
+                    onClick={handleRequestCode}
+                    className={`w-full h-10 text-xs font-semibold gap-2 rounded-xl cursor-pointer ${
+                      !otpSent
+                        ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                        : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {otpSent ? (
+                      <>
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            isSending ? "animate-spin" : ""
+                          }`}
+                        />
+
+                        {isSending
+                          ? "Sending..."
+                          : resendCooldown > 0
+                            ? `Resend in ${resendCooldown}s`
+                            : "Request New Code"}
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+
+                        {isSending
+                          ? "Sending Code..."
+                          : "Send Verification Code"}
+                      </>
+                    )}
+                  </Button>
+
+                  {isLocked && (
+                    <p className="text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                      Maximum verification attempts reached. Request a new code when the resend cooldown expires.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );
