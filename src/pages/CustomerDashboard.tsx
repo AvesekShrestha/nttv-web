@@ -1,226 +1,104 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-import type { FilterConfig } from "@/components/custom/Searchbar";
-import Searchbar from "@/components/custom/Searchbar";
 import DashboardCard from "@/components/custom/DashboardCard";
 import DataTable from "@/components/custom/DataTable";
-
-import {
-  Ticket,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-} from "lucide-react";
-
+import { Ticket, Clock, CheckCircle2 } from "lucide-react";
 import type { Column } from "@/types/table.type";
 import type { TicketResponseDTO } from "@/types/ticket.type";
-
 import { useTicketsQuery } from "@/api/ticket.api";
-import { useCategoriesQuery } from "@/api/category.api";
 import { useTicketSummaryQuery } from "@/api/analytics.api";
 import { useAuthStore } from "@/store/auth.store";
 
-const formatNumber = (value: number) =>
-  new Intl.NumberFormat().format(value);
+const RESOLVED_STATUSES = new Set(["RESOLVED", "COMPLETED", "CLOSED"]);
+
+function isResolvedTicket(ticket: TicketResponseDTO): boolean {
+  const status = (ticket.status ?? "").toUpperCase();
+  return RESOLVED_STATUSES.has(status) || Boolean(ticket.resolved_at);
+}
 
 export function CustomerDashboard() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const currentUserId = user?.id;
 
-  // --------------------------------------------------
-  // Filters and Pagination
-  // --------------------------------------------------
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [status, setStatus] = useState("all");
-  const [priority, setPriority] = useState("all");
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "in_progress" | "resolved"
+  >("all");
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 8;
 
-  // --------------------------------------------------
-  // Categories
-  // --------------------------------------------------
+  const { data: ticketSummary, isLoading: isSummaryLoading } =
+    useTicketSummaryQuery({
+      user_id: currentUserId,
+    });
 
-  const {
-    data: categoriesResponse,
-    isLoading: isCategoriesLoading,
-    isError: isCategoriesError,
-  } = useCategoriesQuery({ limit: 100 });
+  const { data: allCustomerTicketsRes, isLoading: isTicketsLoading } =
+    useTicketsQuery(
+      {
+        page: 1,
+        limit: 100,
+        created_by: currentUserId,
+      },
+      Boolean(currentUserId)
+    );
 
-  const categories = useMemo(
-    () => categoriesResponse?.items ?? [],
-    [categoriesResponse?.items],
+  const customerTickets = useMemo(
+    () => allCustomerTicketsRes?.items ?? [],
+    [allCustomerTicketsRes?.items]
   );
 
-  const categoryNameMap = useMemo(() => {
-    const map = new Map<string, string>();
+  const { totalCreated, inProgressCount, resolvedCount } = useMemo(() => {
+    if (allCustomerTicketsRes) {
+      let resolved = 0;
+      let inProgress = 0;
 
-    for (const category of categories) {
-      map.set(category.id, category.name);
+      for (const ticket of customerTickets) {
+        if (isResolvedTicket(ticket)) {
+          resolved += 1;
+        } else {
+          inProgress += 1;
+        }
+      }
+
+      const total = Math.max(
+        allCustomerTicketsRes.total ?? 0,
+        customerTickets.length
+      );
+
+      return {
+        totalCreated: total,
+        inProgressCount: Math.max(0, total - resolved) || inProgress,
+        resolvedCount: resolved,
+      };
     }
 
-    return map;
-  }, [categories]);
+    return {
+      totalCreated: ticketSummary?.total_tickets ?? 0,
+      inProgressCount: ticketSummary?.unresolved_tickets ?? 0,
+      resolvedCount: ticketSummary?.resolved_tickets ?? 0,
+    };
+  }, [allCustomerTicketsRes, customerTickets, ticketSummary]);
 
-  // --------------------------------------------------
-  // Customer Ticket Summary
-  // --------------------------------------------------
+  const filteredTickets = useMemo(() => {
+    if (statusFilter === "in_progress") {
+      return customerTickets.filter((t) => !isResolvedTicket(t));
+    }
+    if (statusFilter === "resolved") {
+      return customerTickets.filter((t) => isResolvedTicket(t));
+    }
+    return customerTickets;
+  }, [customerTickets, statusFilter]);
 
-  const {
-    data: ticketSummary,
-    isLoading: isSummaryLoading,
-    isError: isSummaryError,
-  } = useTicketSummaryQuery({
-    user_id: user?.id,
-  });
-
-  // --------------------------------------------------
-  // Customer Tickets
-  // --------------------------------------------------
-
-  const {
-    data: response,
-    isLoading: isTicketsLoading,
-    isError: isTicketsError,
-  } = useTicketsQuery({
-    page,
-    limit,
-    created_by: user?.id,
-    status: status !== "all" ? status : undefined,
-    priority: priority !== "all" ? priority : undefined,
-    category_id: categoryId,
-    search: searchQuery || undefined,
-  });
-
-  // --------------------------------------------------
-  // Loading and Error States
-  // --------------------------------------------------
-
-  const isLoading =
-    isCategoriesLoading ||
-    isTicketsLoading ||
-    isSummaryLoading;
-
-  const hasError =
-    isCategoriesError ||
-    isTicketsError ||
-    isSummaryError;
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Loading dashboard...
-        </p>
-      </div>
-    );
-  }
-
-  if (hasError) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <AlertCircle className="w-8 h-8 text-red-500" />
-
-        <p className="text-sm text-red-500">
-          Failed to load dashboard data. Please try again.
-        </p>
-
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  // --------------------------------------------------
-  // Ticket Data
-  // --------------------------------------------------
-
-  const tickets = response?.items ?? [];
-  const totalCount = response?.total ?? 0;
-
-  // --------------------------------------------------
-  // Search Filters
-  // --------------------------------------------------
-
-  const filters: FilterConfig[] = [
-    {
-      key: "category",
-      value: categoryId ?? "",
-      onChange: (val) => {
-        setCategoryId(val === "" ? null : val);
-        setPage(1);
-      },
-      options: [
-        { label: "All Categories", value: "" },
-        ...categories.map((cat) => ({
-          label: cat.name,
-          value: cat.id,
-        })),
-      ],
-    },
-    {
-      key: "status",
-      value: status,
-      onChange: (val) => {
-        setStatus(val);
-        setPage(1);
-      },
-      options: [
-        { label: "All Status", value: "all" },
-        { label: "In Process", value: "INPROCESS" },
-        { label: "Assigned", value: "ASSIGNED" },
-        { label: "Completed", value: "COMPLETED" },
-        { label: "Resolved", value: "RESOLVED" },
-        { label: "Closed", value: "CLOSED" },
-      ],
-    },
-    {
-      key: "priority",
-      value: priority,
-      onChange: (val) => {
-        setPriority(val);
-        setPage(1);
-      },
-      options: [
-        { label: "All Priorities", value: "all" },
-        { label: "Low", value: "LOW" },
-        { label: "Medium", value: "MEDIUM" },
-        { label: "High", value: "HIGH" },
-        { label: "Critical", value: "CRITICAL" },
-      ],
-    },
-  ];
-
-  // --------------------------------------------------
-  // Pagination
-  // --------------------------------------------------
-
-  const paginationData = {
-    page,
-    limit,
-    total: totalCount,
-  };
-
-  // --------------------------------------------------
-  // Table Columns
-  // --------------------------------------------------
+  const paginatedTickets = useMemo(() => {
+    const start = (page - 1) * limit;
+    return filteredTickets.slice(start, start + limit);
+  }, [filteredTickets, page, limit]);
 
   const columns: Column<TicketResponseDTO>[] = [
     {
       header: "Ticket ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono text-xs font-medium text-slate-900 dark:text-white",
     },
     {
       header: "Title",
@@ -229,168 +107,114 @@ export function CustomerDashboard() {
         "font-medium max-w-xs truncate text-slate-800 dark:text-slate-200",
     },
     {
-      header: "Category",
+      header: "Priority",
       cell: (ticket) => (
-        <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
-          {categoryNameMap.get(ticket.category_id) ?? ticket.category_id}
+        <span className="text-xs font-mono text-slate-600 dark:text-slate-400">
+          {ticket.priority}
         </span>
       ),
     },
     {
-      header: "Priority",
-      cell: (ticket) => {
-        const priorityConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
-          CRITICAL: {
-            dot: "bg-red-500",
-            text: "text-red-600 dark:text-red-400 font-medium",
-          },
-          HIGH: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          MEDIUM: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          LOW: {
-            dot: "bg-slate-400",
-            text: "text-slate-600 dark:text-slate-400",
-          },
-        };
-
-        const cfg = priorityConfig[ticket.priority] ?? {
-          dot: "bg-slate-400",
-          text: "text-slate-600 dark:text-slate-400",
-        };
-
-        return (
-          <span className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}>
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-            {ticket.priority}
-          </span>
-        );
-      },
-    },
-    {
       header: "Status",
       cell: (ticket) => {
-        const statusConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
-          INPROCESS: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          ASSIGNED: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          RESOLVED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          COMPLETED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          CLOSED: {
-            dot: "bg-slate-400",
-            text: "text-slate-500 dark:text-slate-400",
-          },
-        };
-
-        const cfg = statusConfig[ticket.status] || {
-          dot: "bg-slate-400",
-          text: "text-slate-500",
-        };
-
+        const done = isResolvedTicket(ticket);
         return (
-          <span className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}>
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
+          <span
+            className={`inline-flex items-center gap-2 text-xs font-medium ${done
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-amber-600 dark:text-amber-400"
+              }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${done ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+            />
             {ticket.status}
           </span>
         );
       },
     },
     {
-      header: "Created Date",
+      header: "Created",
       cell: (ticket) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
+        <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
           {ticket.created_at
             ? new Date(ticket.created_at).toLocaleDateString()
-            : "N/A"}
+            : "—"}
         </span>
       ),
     },
   ];
 
-  // --------------------------------------------------
-  // Render
-  // --------------------------------------------------
+  const isCardsLoading = isTicketsLoading && isSummaryLoading;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-
-      {/* Dashboard Cards */}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-10 space-y-8 text-slate-900 dark:text-slate-100">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <DashboardCard
           icon={Ticket}
           title="Tickets Created"
-          value={formatNumber(ticketSummary?.total_tickets ?? 0)}
+          value={isCardsLoading ? "—" : totalCreated}
         />
-
         <DashboardCard
           icon={Clock}
           title="In Progress"
-          value={formatNumber(ticketSummary?.unresolved_tickets ?? 0)}
+          value={isCardsLoading ? "—" : inProgressCount}
         />
-
         <DashboardCard
           icon={CheckCircle2}
           title="Resolved"
-          value={formatNumber(ticketSummary?.resolved_tickets ?? 0)}
+          value={isCardsLoading ? "—" : resolvedCount}
         />
       </div>
 
-      {/* Search and Filters */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Your Submitted Tickets</h2>
 
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-xs">
+            {(
+              [
+                ["all", "All"],
+                ["in_progress", "In Progress"],
+                ["resolved", "Resolved"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(key);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${statusFilter === key
+                    ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        <Searchbar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPage(1);
+        <DataTable<TicketResponseDTO>
+          columns={columns}
+          data={paginatedTickets}
+          pagination={{
+            page,
+            limit,
+            total: filteredTickets.length,
           }}
-          searchPlaceholder="Search your tickets by title, ID, or category..."
-          filters={filters}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onRowClick={(ticket) => navigate(`/dashboard/tickets/${ticket.id}`)}
+          getRowId={(ticket) => ticket.id}
+          isLoading={isTicketsLoading}
+          emptyMessage="No tickets found."
         />
-
       </div>
-
-      {/* Tickets Table */}
-
-      <DataTable<TicketResponseDTO>
-        columns={columns}
-        data={tickets}
-        pagination={paginationData}
-        onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(ticket) =>
-          navigate(`/dashboard/tickets/${ticket.id}`)
-        }
-        getRowId={(ticket) => ticket.id}
-        isLoading={isTicketsLoading}
-        emptyMessage="No tickets found matching your criteria"
-      />
-
     </div>
   );
 }
 
 export default CustomerDashboard;
-

@@ -3,8 +3,10 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { api } from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/utils";
 
 import type {
   TeamResponseDTO,
@@ -22,7 +24,7 @@ export const fetchTeams = async (
 ): Promise<PaginatedResponse<TeamDetailResponseDTO>> => {
   const response = await api.get<
     PaginatedResponse<TeamDetailResponseDTO>
-  >("api/v1/team/", {
+  >("/api/v1/team/", {
     params: {
       page: query.page,
       limit: query.limit,
@@ -46,10 +48,6 @@ export const useTeamsQuery = (query: TeamQueryDTO) => {
   });
 };
 
-// ============================================
-// Fetch Team By ID
-// ============================================
-
 export const fetchTeamById = async (
   id: string
 ): Promise<TeamDetailResponseDTO> => {
@@ -67,10 +65,6 @@ export const useTeamDetailQuery = (id: string) => {
     enabled: !!id,
   });
 };
-
-// ============================================
-// Fetch Teams By IDs
-// ============================================
 
 export const fetchTeamsBulk = async (
   payload: BulkTeamRequestDTO
@@ -91,10 +85,6 @@ export const useTeamsBulkQuery = (teamIds: string[]) => {
   });
 };
 
-// ============================================
-// Create Team
-// ============================================
-
 export const useCreateTeamMutation = () => {
   const queryClient = useQueryClient();
 
@@ -111,16 +101,17 @@ export const useCreateTeamMutation = () => {
     },
 
     onSuccess: () => {
+      toast.success("Team created");
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
     },
+
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to create team"));
+    },
   });
 };
-
-// ============================================
-// Update Team
-// ============================================
 
 export const useUpdateTeamMutation = () => {
   const queryClient = useQueryClient();
@@ -142,6 +133,7 @@ export const useUpdateTeamMutation = () => {
     },
 
     onSuccess: (_, variables) => {
+      toast.success("Team updated");
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -150,12 +142,12 @@ export const useUpdateTeamMutation = () => {
         queryKey: ["teams", "detail", variables.id],
       });
     },
+
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to update team"));
+    },
   });
 };
-
-// ============================================
-// Delete Team
-// ============================================
 
 export const useDeleteTeamMutation = () => {
   const queryClient = useQueryClient();
@@ -170,6 +162,7 @@ export const useDeleteTeamMutation = () => {
     },
 
     onSuccess: (_, id) => {
+      toast.success("Team deleted");
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -178,12 +171,12 @@ export const useDeleteTeamMutation = () => {
         queryKey: ["teams", "detail", id],
       });
     },
+
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to delete team"));
+    },
   });
 };
-
-// ============================================
-// Add Team Member
-// ============================================
 
 export const useAddTeamMemberMutation = () => {
   const queryClient = useQueryClient();
@@ -204,6 +197,7 @@ export const useAddTeamMemberMutation = () => {
     },
 
     onSuccess: (_, variables) => {
+      toast.success("Member added to team");
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -212,12 +206,12 @@ export const useAddTeamMemberMutation = () => {
         queryKey: ["teams", "detail", variables.teamId],
       });
     },
+
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to add member"));
+    },
   });
 };
-
-// ============================================
-// Remove Team Member
-// ============================================
 
 export const useRemoveTeamMemberMutation = () => {
   const queryClient = useQueryClient();
@@ -238,6 +232,7 @@ export const useRemoveTeamMemberMutation = () => {
     },
 
     onSuccess: (_, variables) => {
+      toast.success("Member removed from team");
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -245,6 +240,10 @@ export const useRemoveTeamMemberMutation = () => {
       queryClient.invalidateQueries({
         queryKey: ["teams", "detail", variables.teamId],
       });
+    },
+
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to remove member"));
     },
   });
 };

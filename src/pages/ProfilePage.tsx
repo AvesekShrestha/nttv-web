@@ -1,347 +1,372 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
   Shield,
-  ArrowLeft,
-  AlertCircle,
-  CheckCircle2,
-  Send,
-  KeyRound,
   Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Send,
+  RefreshCw,
+  Award,
+  Hash,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+
 import { useAuthStore } from "@/store/auth.store";
 import { authService } from "@/api/auth.api";
 import { Button } from "@/components/ui/button";
+import {
+  OTP_MAX_ATTEMPTS,
+  clearOtpSession,
+  formatSeconds,
+  getFriendlyOtpError,
+  getOtpSession,
+  startOtpSession,
+} from "@/lib/otp-state";
 
 export function ProfilePage() {
-  const navigate = useNavigate();
-
   const user = useAuthStore((state) => state.user);
-  const isAuthLoading = useAuthStore((state) => state.isLoading);
+  const queryClient = useQueryClient();
 
-  const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [attemptsUsed, setAttemptsUsed] = useState(0);
 
-  if (isAuthLoading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 flex items-center justify-center text-slate-500 dark:text-slate-400 transition-colors">
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <div className="w-3.5 h-3.5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          Loading user profile...
-        </div>
-      </div>
-    );
-  }
+  const email = user?.email || "";
+  const isVerified = Boolean(user?.is_active);
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 flex flex-col items-center justify-center space-y-4 text-center transition-colors">
-        <AlertCircle className="w-8 h-8 text-amber-500 dark:text-amber-400" />
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          Authentication Required
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Please sign in to view your profile.
-        </p>
-        <Button
-          onClick={() => navigate("/login")}
-          className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-medium text-xs h-8 px-3.5 rounded-md border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
-        >
-          Go to Login
-        </Button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!email) return;
 
-  const isVerified = user.is_active;
-
-  const handleSendOtp = async () => {
-    if (!user.email || isSendingOtp) return;
-
-    setFeedback(null);
-    setIsSendingOtp(true);
-    try {
-      const sent = await authService.resendOtp({ email: user.email });
-      if (sent) {
-        setOtpSent(true);
-        setFeedback({
-          type: "success",
-          message: `Verification code sent to ${user.email}.`,
-        });
-      } else {
-        setFeedback({
-          type: "error",
-          message: "Unable to send verification code. Please try again.",
-        });
+    const sync = () => {
+      const session = getOtpSession(email);
+      if (!session) {
+        setSecondsLeft(0);
+        setResendCooldown(0);
+        setAttemptsUsed(0);
+        return;
       }
-    } catch (error) {
-      console.error("Failed to send OTP:", error);
-      setFeedback({
-        type: "error",
-        message: "Failed to send verification code. Please try again.",
-      });
+      const now = Date.now();
+      const remaining = Math.max(0, Math.ceil((session.expiresAt - now) / 1000));
+      setSecondsLeft(remaining);
+      setResendCooldown(
+        Math.max(0, Math.ceil((session.resendAvailableAt - now) / 1000))
+      );
+      setAttemptsUsed(session.attempts);
+      if (remaining > 0) setOtpSent(true);
+    };
+
+    sync();
+    const timer = setInterval(sync, 1000);
+    return () => clearInterval(timer);
+  }, [email]);
+
+  if (!user) return null;
+
+  const handleRequestCode = async () => {
+    if (!email || isSending || resendCooldown > 0) return;
+
+    setOtpError("");
+    setIsSending(true);
+
+    try {
+      await authService.resendOtp(email);
+      const fresh = startOtpSession(email);
+      setSecondsLeft(Math.ceil((fresh.expiresAt - Date.now()) / 1000));
+      setResendCooldown(Math.ceil((fresh.resendAvailableAt - Date.now()) / 1000));
+      setAttemptsUsed(0);
+      setOtpCode("");
+      setOtpSent(true);
+      toast.success("Verification code sent to your email");
+    } catch (err) {
+      const parsed = getFriendlyOtpError(err, email);
+      setOtpError(parsed.message);
     } finally {
-      setIsSendingOtp(false);
+      setIsSending(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleVerifyCode = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!user.email || !otp.trim() || isVerifyingOtp) return;
+    if (!email || isVerifying || otpCode.trim().length < 6) return;
 
-    setFeedback(null);
-    setIsVerifyingOtp(true);
+    setOtpError("");
+    setIsVerifying(true);
+
     try {
-      const verified = await authService.verifyOtp({
-        email: user.email,
-        otp: otp.trim(),
-      });
-
-      if (verified) {
-        setOtp("");
+      const ok = await authService.verifyOtp(email, otpCode.trim());
+      if (ok) {
+        clearOtpSession(email);
         setOtpSent(false);
+        setOtpCode("");
+        toast.success("Email verified successfully");
+        await queryClient.invalidateQueries({ queryKey: ["users"] });
         useAuthStore.setState((state) => ({
-          user: state.user
-            ? {
-              ...state.user,
-              is_active: true,
-              updated_at: new Date().toISOString(),
-            }
-            : null,
+          user: state.user ? { ...state.user, is_active: true } : null,
         }));
-        setFeedback({
-          type: "success",
-          message: "Email verified successfully.",
-        });
-      } else {
-        setFeedback({
-          type: "error",
-          message: "Invalid or expired verification code.",
-        });
       }
-    } catch (error) {
-      console.error("Failed to verify OTP:", error);
-      setFeedback({
-        type: "error",
-        message: "Verification failed. Check the code and try again.",
-      });
+    } catch (err) {
+      const parsed = getFriendlyOtpError(err, email);
+      setOtpError(parsed.message);
+      const session = getOtpSession(email);
+      setAttemptsUsed(session?.attempts ?? 0);
     } finally {
-      setIsVerifyingOtp(false);
+      setIsVerifying(false);
     }
   };
+
+  const initials = (user.username || "U").slice(0, 2).toUpperCase();
+  const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate(-1)}
-            className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800 cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
+    <div className="min-h-screen bg-slate-50/80 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+      {/* Full-Width Top Bar */}
+      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0">
+            {initials}
+          </div>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              User Profile
-            </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-              ID: {user.id}
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg font-semibold tracking-tight">
+                {user.username}
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${
+                  isVerified
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isVerified ? "bg-emerald-500" : "bg-amber-500"
+                  }`}
+                />
+                {isVerified ? "Email Verified" : "Email Unverified"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {user.email}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Profile Summary Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm dark:shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-xl bg-indigo-50 dark:bg-indigo-600/20 border border-indigo-100 dark:border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xl shrink-0">
-              {user.username ? (
-                user.username.charAt(0).toUpperCase()
-              ) : (
-                <User className="w-7 h-7" />
-              )}
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                {user.username}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                {user.email}
-              </p>
-            </div>
+      {/* 2-Column Content */}
+      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Left 2/3: Account Information */}
+        <section className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="px-6 py-4">
+            <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+              Account Information
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Your portal identity, access role, and timestamps
+            </p>
           </div>
 
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full w-fit ${isVerified
-                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50"
-                : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50"
-              }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${isVerified
-                  ? "bg-emerald-500 dark:bg-emerald-400"
-                  : "bg-amber-500 dark:bg-amber-400"
-                }`}
-            />
-            {isVerified ? "Email Verified" : "Email Unverified"}
-          </span>
-        </div>
-
-        {/* Account Details Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm dark:shadow-2xl space-y-6 transition-colors">
-          <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Account Information
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800/80 p-4 rounded-lg">
-              <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
-                <User className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <User className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Username</span>
               </div>
-              <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+              <p className="text-[14px] font-medium text-slate-900 dark:text-slate-100">
                 {user.username}
               </p>
             </div>
 
-            <div className="space-y-1.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800/80 p-4 rounded-lg">
-              <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
-                <Mail className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <Mail className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Email Address</span>
               </div>
-              <p className="text-xs font-medium text-slate-800 dark:text-slate-200 font-mono truncate">
+              <p className="text-[14px] font-medium text-slate-900 dark:text-slate-100">
                 {user.email}
               </p>
             </div>
 
-            <div className="space-y-1.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800/80 p-4 rounded-lg">
-              <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
-                <Shield className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>Role{user.level ? " & Level" : ""}</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <Shield className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Role</span>
               </div>
-              <p className="text-xs font-medium text-slate-800 dark:text-slate-200 capitalize">
+              <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-800 dark:text-slate-200">
                 {user.role}
-                {user.level ? ` • Level ${user.level}` : ""}
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <Award className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Level</span>
+              </div>
+              <p className="text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                {user.level || "N/A"}
+              </p>
+            </div>
+
+            <div className="space-y-1 sm:col-span-2">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <Hash className="w-3.5 h-3.5 text-indigo-500" />
+                <span>User ID</span>
+              </div>
+              <p className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                {user.id}
               </p>
             </div>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-500 font-mono">
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-slate-400 dark:text-slate-600" />
-              <span>
-                Created:{" "}
-                {user.created_at
-                  ? new Date(user.created_at).toLocaleString()
-                  : "N/A"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-slate-400 dark:text-slate-600" />
-              <span>
-                Updated:{" "}
-                {user.updated_at
-                  ? new Date(user.updated_at).toLocaleString()
-                  : "N/A"}
-              </span>
-            </div>
+          <div className="px-6 py-3.5 bg-slate-50/60 dark:bg-slate-950/40 rounded-b-xl flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 font-mono">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />
+              Created:{" "}
+              {user.created_at
+                ? new Date(user.created_at).toLocaleString()
+                : "N/A"}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />
+              Updated:{" "}
+              {user.updated_at
+                ? new Date(user.updated_at).toLocaleString()
+                : "N/A"}
+            </span>
           </div>
-        </div>
+        </section>
 
-        {/* Email Verification Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm dark:shadow-2xl space-y-4 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Email Verification
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {isVerified
-                  ? "Your email address has been verified."
-                  : "Request a one-time verification code to confirm ownership of your email address."}
-              </p>
-            </div>
-
-            {!isVerified && (
-              <Button
-                type="button"
-                disabled={isSendingOtp || !user.email}
-                onClick={handleSendOtp}
-                className="gap-1.5 h-8 px-3.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-md cursor-pointer transition-colors shrink-0"
-              >
-                <Send className="w-3.5 h-3.5" />
-                {isSendingOtp
-                  ? "Sending..."
-                  : otpSent
-                    ? "Resend Code"
-                    : "Send Verification Code"}
-              </Button>
+        {/* Right 1/3: Email Verification Card */}
+        <aside className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="px-5 py-4 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Email Verification
+            </h3>
+            {secondsLeft > 0 && !isVerified && (
+              <span className="inline-flex items-center gap-1 text-xs font-mono font-medium text-indigo-600 dark:text-indigo-400">
+                <Clock className="w-3.5 h-3.5" />
+                {formatSeconds(secondsLeft)}
+              </span>
             )}
           </div>
 
-          {feedback && (
-            <div
-              className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${feedback.type === "success"
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300"
-                  : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300"
-                }`}
-            >
-              {feedback.type === "success" ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
-
-          {isVerified ? (
-            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
-              <span>
-                <span className="font-mono font-medium">{user.email}</span> is
-                active and verified.
-              </span>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleVerifyOtp}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-            >
-              <div className="relative flex-1">
-                <KeyRound className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Enter OTP code from your email..."
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 transition-all font-mono"
-                />
+          <div className="p-5 space-y-4">
+            {isVerified ? (
+              <div className="flex items-start gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Verified Account
+                  </p>
+                  <p className="text-xs text-emerald-600/90 dark:text-emerald-400/90 leading-relaxed">
+                    Your email ownership is confirmed and active.
+                  </p>
+                </div>
               </div>
+            ) : (
+              <>
+                <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <p>
+                    Verify{" "}
+                    <span className="font-medium text-slate-900 dark:text-white">
+                      {user.email}
+                    </span>{" "}
+                    with a 6-digit one-time code (valid for 5 minutes).
+                  </p>
+                </div>
 
-              <Button
-                type="submit"
-                disabled={!otp.trim() || isVerifyingOtp}
-                className="h-8 px-4 text-xs bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-800 dark:border-slate-700 rounded-md cursor-pointer transition-colors"
-              >
-                {isVerifyingOtp ? "Verifying..." : "Verify Email"}
-              </Button>
-            </form>
-          )}
-        </div>
+                {otpSent && (
+                  <form onSubmit={handleVerifyCode} className="space-y-3 pt-1">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label
+                          htmlFor="profile-otp"
+                          className="font-medium text-slate-600 dark:text-slate-400"
+                        >
+                          Enter 6-digit code
+                        </label>
+                        {attemptsUsed > 0 && !isLocked && (
+                          <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                            {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="profile-otp"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        disabled={isVerifying || isLocked}
+                        value={otpCode}
+                        onChange={(e) => {
+                          setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                          setOtpError("");
+                        }}
+                        placeholder="000000"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-center font-mono text-base tracking-[0.35em] text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={isVerifying || isLocked || otpCode.length < 6}
+                      className="w-full h-9 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer"
+                    >
+                      {isVerifying ? "Verifying..." : "Confirm Code"}
+                    </Button>
+                  </form>
+                )}
+
+                {otpError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 leading-relaxed"
+                  >
+                    {otpError}
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  variant={otpSent ? "outline" : "default"}
+                  disabled={isSending || resendCooldown > 0}
+                  onClick={handleRequestCode}
+                  className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${
+                    !otpSent
+                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                      : "border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  {otpSent ? (
+                    <>
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""}`}
+                      />
+                      {isSending
+                        ? "Sending..."
+                        : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : "Request New Code"}
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      {isSending ? "Sending Code..." : "Send Verification Code"}
+                    </>
+                  )}
+                </Button>
+              </>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

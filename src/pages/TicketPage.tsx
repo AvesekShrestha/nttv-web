@@ -31,38 +31,26 @@ const formatNumber = (value: number) =>
 
 export function TicketPage() {
   const navigate = useNavigate();
-
   const user = useAuthStore((state) => state.user);
-
-  // --------------------------------------------------
-  // User Roles
-  // --------------------------------------------------
-
-  const isAgent = user?.role === "AGENT";
-  const isCustomer = user?.role === "CUSTOMER";
-  const useSummaryCards = !isAgent;
-
-  // --------------------------------------------------
-  // Filters and Pagination
-  // --------------------------------------------------
 
   const [searchQuery, setSearchQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [priority, setPriority] = useState("all");
   const [categoryId, setCategoryId] = useState<string | null>(null);
-
   const [page, setPage] = useState(1);
+
   const limit = 10;
 
-  // --------------------------------------------------
-  // Categories
-  // --------------------------------------------------
+  const isAgent = user?.role === "AGENT";
+  const isAdmin = user?.role === "ADMIN";
+  const isCustomer = user?.role === "CUSTOMER";
+  const hasUser = Boolean(user?.id);
+  const agentEnabled = isAgent && hasUser;
+  const customerEnabled = isCustomer && hasUser;
 
-  const {
-    data: categoriesResponse,
-    isLoading: isCategoriesLoading,
-    isError: isCategoriesError,
-  } = useCategoriesQuery({ limit: 100 });
+  const { data: categoriesResponse } = useCategoriesQuery(
+    { limit: 100 },
+  );
 
   const categories = useMemo(
     () => categoriesResponse?.items ?? [],
@@ -71,93 +59,79 @@ export function TicketPage() {
 
   const categoryNameMap = useMemo(() => {
     const map = new Map<string, string>();
-
     for (const category of categories) {
       map.set(category.id, category.name);
     }
-
     return map;
   }, [categories]);
 
-  // --------------------------------------------------
-  // Agent Performance Metrics
-  // GET /analytics/performance/
-  // Only enabled for AGENT
-  // --------------------------------------------------
-
+  // Agent Performance Metrics from Analytics API
   const {
     data: performance,
     isLoading: isPerformanceLoading,
     isError: isPerformanceError,
   } = usePerformanceMetricsQuery(
-    {
-      dimension_type: "AGENT",
-      dimension_id: user?.id ?? "",
-    },
-    isAgent && Boolean(user?.id),
+    { dimension_type: "AGENT", dimension_id: user?.id ?? "" },
+    agentEnabled,
   );
 
-  // --------------------------------------------------
-  // Ticket Summary
-  // GET /analytics/tickets/summary
-  //
-  // CUSTOMER -> filtered by user_id
-  // ADMIN    -> no user_id (all tickets)
-  // AGENT    -> disabled
-  // --------------------------------------------------
-
+  // Admin & Customer Summary Counts
   const {
     data: ticketSummary,
     isLoading: isSummaryLoading,
     isError: isSummaryError,
   } = useTicketSummaryQuery(
-    isCustomer && user?.id
-      ? { user_id: user.id }
-      : {},
-    useSummaryCards,
+    customerEnabled && user?.id ? { user_id: user.id } : {},
+    isAdmin || customerEnabled,
   );
 
-  // --------------------------------------------------
-  // Tickets
-  // --------------------------------------------------
+  const { data: customerTotalData } = useTicketsQuery(
+    { page: 1, limit: 1, created_by: user?.id },
+    customerEnabled,
+  );
 
+  const { data: customerCompletedData } = useTicketsQuery(
+    { page: 1, limit: 1, created_by: user?.id, status: "COMPLETED" },
+    customerEnabled,
+  );
+
+  // Paginated Tickets Table
   const {
     data: response,
     isLoading: isTicketsLoading,
     isError: isTicketsError,
-  } = useTicketsQuery({
-    page,
-    limit,
-    status: status !== "all" ? status : undefined,
-    priority: priority !== "all" ? priority : undefined,
-    category_id: categoryId,
-    user_id: isAgent ? user?.id : undefined,
-    assignment_role: isAgent ? "responsible" : undefined,
-    created_by: isCustomer ? user?.id : undefined,
-    search: searchQuery || undefined,
-  });
-
-  // --------------------------------------------------
-  // Loading and Error States
-  // --------------------------------------------------
+  } = useTicketsQuery(
+    {
+      page,
+      limit,
+      status: status !== "all" ? status : undefined,
+      priority: priority !== "all" ? priority : undefined,
+      category_id: categoryId,
+      created_by: isCustomer ? user?.id : undefined,
+      user_id: isAgent ? user?.id : undefined,
+      assignment_role: isAgent ? "responsible" : undefined,
+      search: searchQuery || undefined,
+    },
+    hasUser,
+  );
 
   const isLoading =
-    isCategoriesLoading ||
+    !hasUser ||
     isTicketsLoading ||
-    (isAgent ? isPerformanceLoading : isSummaryLoading);
+    (isAgent && isPerformanceLoading) ||
+    (isAdmin && isSummaryLoading);
 
   const hasError =
-    isCategoriesError ||
     isTicketsError ||
-    (isAgent ? isPerformanceError : isSummaryError);
+    (isAgent && isPerformanceError) ||
+    (isAdmin && isSummaryError);
 
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
         <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Loading dashboard...
+          Loading tickets...
         </p>
       </div>
     );
@@ -167,11 +141,9 @@ export function TicketPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
         <AlertCircle className="w-8 h-8 text-red-500" />
-
         <p className="text-sm text-red-500">
-          Failed to load dashboard data. Please try again.
+          Failed to load tickets. Please try again.
         </p>
-
         <button
           type="button"
           onClick={() => window.location.reload()}
@@ -183,33 +155,52 @@ export function TicketPage() {
     );
   }
 
-  // --------------------------------------------------
-  // Ticket Data
-  // --------------------------------------------------
-
   const tickets = response?.items ?? [];
   const totalCount = response?.total ?? 0;
 
-  // --------------------------------------------------
-  // Search Filters
-  // --------------------------------------------------
+  // Agent Metrics from Analytics API
+  const agentPerf =
+    performance?.dimension_type === "AGENT" ? performance : undefined;
+
+  const totalReceived = agentPerf?.tickets_received ?? 0;
+  const totalAcknowledged = agentPerf?.tickets_acknowledged ?? 0;
+  const totalEscalatedOrForwarded =
+    (agentPerf?.tickets_escalated ?? 0) + (agentPerf?.tickets_forwarded ?? 0);
+  const totalResolved = agentPerf?.tickets_resolved ?? 0;
+
+  // Admin / Customer Metrics
+  const summaryTotal = isCustomer
+    ? (customerTotalData?.total ?? ticketSummary?.total_tickets ?? 0)
+    : (ticketSummary?.total_tickets ?? 0);
+
+  const summaryResolved = isCustomer
+    ? (customerCompletedData?.total ?? ticketSummary?.resolved_tickets ?? 0)
+    : (ticketSummary?.resolved_tickets ?? 0);
+
+  const summaryUnresolved = isCustomer
+    ? Math.max(0, summaryTotal - summaryResolved)
+    : (ticketSummary?.unresolved_tickets ?? 0);
 
   const filters: FilterConfig[] = [
-    {
-      key: "category",
-      value: categoryId ?? "",
-      onChange: (val) => {
-        setCategoryId(val === "" ? null : val);
-        setPage(1);
-      },
-      options: [
-        { label: "All Categories", value: "" },
-        ...categories.map((cat) => ({
-          label: cat.name,
-          value: cat.id,
-        })),
-      ],
-    },
+    ...(categories.length > 0
+      ? [
+        {
+          key: "category",
+          value: categoryId ?? "",
+          onChange: (val: string) => {
+            setCategoryId(val === "" ? null : val);
+            setPage(1);
+          },
+          options: [
+            { label: "All Categories", value: "" },
+            ...categories.map((cat) => ({
+              label: cat.name,
+              value: cat.id,
+            })),
+          ],
+        },
+      ]
+      : []),
     {
       key: "status",
       value: status,
@@ -219,12 +210,9 @@ export function TicketPage() {
       },
       options: [
         { label: "All Status", value: "all" },
-        { label: "New", value: "NEW" },
         { label: "In Process", value: "INPROCESS" },
         { label: "Assigned", value: "ASSIGNED" },
-        { label: "Resolved", value: "RESOLVED" },
         { label: "Completed", value: "COMPLETED" },
-        { label: "Closed", value: "CLOSED" },
       ],
     },
     {
@@ -243,20 +231,6 @@ export function TicketPage() {
       ],
     },
   ];
-
-  // --------------------------------------------------
-  // Pagination
-  // --------------------------------------------------
-
-  const paginationData = {
-    page,
-    limit,
-    total: totalCount,
-  };
-
-  // --------------------------------------------------
-  // Table Columns
-  // --------------------------------------------------
 
   const columns: Column<TicketResponseDTO>[] = [
     {
@@ -281,10 +255,7 @@ export function TicketPage() {
     {
       header: "Priority",
       cell: (ticket) => {
-        const priorityConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
+        const priorityConfig: Record<string, { dot: string; text: string }> = {
           CRITICAL: {
             dot: "bg-red-500",
             text: "text-red-600 dark:text-red-400 font-medium",
@@ -319,14 +290,7 @@ export function TicketPage() {
     {
       header: "Status",
       cell: (ticket) => {
-        const statusConfig: Record<
-          string,
-          { dot: string; text: string }
-        > = {
-          NEW: {
-            dot: "bg-yellow-500",
-            text: "text-yellow-600 dark:text-yellow-400 font-medium",
-          },
+        const statusConfig: Record<string, { dot: string; text: string }> = {
           INPROCESS: {
             dot: "bg-amber-500",
             text: "text-amber-600 dark:text-amber-400 font-medium",
@@ -374,60 +338,53 @@ export function TicketPage() {
     },
   ];
 
-  // --------------------------------------------------
-  // Dashboard Metrics
-  // --------------------------------------------------
-
-  const totalReceived = performance?.tickets_received ?? 0;
-  const totalResolved = performance?.tickets_resolved ?? 0;
-
-  // For agents, this is an approximation because the
-  // performance API does not provide a direct in-progress count.
-  const totalInProgress = Math.max(totalReceived - totalResolved, 0);
-
-  // --------------------------------------------------
-  // Render
-  // --------------------------------------------------
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-
       {/* Dashboard Cards */}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <DashboardCard
-          icon={Ticket}
-          title="Tickets Created"
-          value={formatNumber(
-            isAgent
-              ? totalReceived
-              : ticketSummary?.total_tickets ?? 0,
-          )}
-        />
-
-        <DashboardCard
-          icon={Clock}
-          title="In Progress"
-          value={formatNumber(
-            isAgent
-              ? totalInProgress
-              : ticketSummary?.unresolved_tickets ?? 0,
-          )}
-        />
-
-        <DashboardCard
-          icon={CheckCircle2}
-          title="Resolved"
-          value={formatNumber(
-            isAgent
-              ? totalResolved
-              : ticketSummary?.resolved_tickets ?? 0,
-          )}
-        />
-      </div>
+      {isAgent ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <DashboardCard
+            icon={Ticket}
+            title="Total Tickets Received"
+            value={totalReceived}
+          />
+          <DashboardCard
+            icon={Clock}
+            title="Tickets Acknowledged"
+            value={totalAcknowledged}
+          />
+          <DashboardCard
+            icon={AlertCircle}
+            title="Forwarded / Escalated"
+            value={totalEscalatedOrForwarded}
+          />
+          <DashboardCard
+            icon={CheckCircle2}
+            title="Tickets Resolved"
+            value={totalResolved}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <DashboardCard
+            icon={Ticket}
+            title="Total Tickets"
+            value={formatNumber(summaryTotal)}
+          />
+          <DashboardCard
+            icon={CheckCircle2}
+            title="Resolved Tickets"
+            value={formatNumber(summaryResolved)}
+          />
+          <DashboardCard
+            icon={Clock}
+            title="Unresolved Tickets"
+            value={formatNumber(summaryUnresolved)}
+          />
+        </div>
+      )}
 
       {/* Search and Filters */}
-
       <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
         <Searchbar
           searchQuery={searchQuery}
@@ -441,15 +398,12 @@ export function TicketPage() {
       </div>
 
       {/* Tickets Table */}
-
       <DataTable<TicketResponseDTO>
         columns={columns}
         data={tickets}
-        pagination={paginationData}
+        pagination={{ page, limit, total: totalCount }}
         onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(ticket) =>
-          navigate(`/dashboard/tickets/${ticket.id}`)
-        }
+        onRowClick={(ticket) => navigate(`/dashboard/tickets/${ticket.id}`)}
         getRowId={(ticket) => ticket.id}
         isLoading={isTicketsLoading}
         emptyMessage="No tickets found matching your criteria"

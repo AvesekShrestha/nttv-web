@@ -23,4 +23,3 @@ export interface CategoryQueryDTO {
   limit?: number;
   search?: string;
 }
-
