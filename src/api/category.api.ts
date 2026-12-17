@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import type {
   CategoryResponseDTO,
   CategoryCreateDTO,
@@ -50,7 +52,11 @@ export const useCreateCategoryMutation = () => {
       return response.data;
     },
     onSuccess: () => {
+      toast.success('Category created');
       queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to create category'));
     },
   });
 };
@@ -63,8 +69,12 @@ export const useUpdateCategoryMutation = () => {
       return response.data;
     },
     onSuccess: (_, variables) => {
+      toast.success('Category updated');
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       queryClient.invalidateQueries({ queryKey: ['category', variables.id] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to update category'));
     },
   });
 };
@@ -77,7 +87,11 @@ export const useDeleteCategoryMutation = () => {
       return response.data;
     },
     onSuccess: () => {
+      toast.success('Category deleted');
       queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to delete category'));
     },
   });
 };

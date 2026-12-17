@@ -13,8 +13,9 @@ export interface CategoryCreateDTO {
 }
 
 export interface CategoryUpdateDTO {
-  name?: string | null;
-  description?: string | null;
+  name: string | null;
+  description: string | null;
+  status: boolean | null;
 }
 
 export interface CategoryQueryDTO {
@@ -22,4 +23,3 @@ export interface CategoryQueryDTO {
   limit?: number;
   search?: string;
 }
-

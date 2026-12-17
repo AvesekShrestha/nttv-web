@@ -4,12 +4,12 @@ import {
   ChevronRight,
   LogOut,
   User,
-  Shield,
   Sun,
   Moon,
   Menu,
   X,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { navigationConfig } from '@/lib/navigation';
 import { useAuthStore } from '@/store/auth.store';
@@ -43,6 +43,7 @@ export const ApplicationSidebar: React.FC = () => {
   const isSidebarCollapsed = !isMobile && isCollapsed;
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
   const { theme, toggleTheme } = useThemeStore();
@@ -97,6 +98,13 @@ export const ApplicationSidebar: React.FC = () => {
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
   }, [currentPath]);
+
+  const handleLogout = () => {
+    setIsProfileMenuOpen(false);
+    setIsMobileMenuOpen(false);
+    useAuthStore.getState().logout();
+    queryClient.clear();
+  };
 
   const sidebarContent = (
     <aside
@@ -268,15 +276,6 @@ export const ApplicationSidebar: React.FC = () => {
               View Profile
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsProfileMenuOpen(false)}
-              className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md hover:bg-slate-100 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <Shield className="w-4 h-4 mr-2.5 text-slate-500 dark:text-slate-400" />
-              Account &amp; Security
-            </button>
-
             {/* Theme Toggle */}
             <button
               type="button"
@@ -305,17 +304,7 @@ export const ApplicationSidebar: React.FC = () => {
             {/* Logout */}
             <button
               type="button"
-              onClick={() => {
-                setIsProfileMenuOpen(false);
-                setIsMobileMenuOpen(false);
-
-                useAuthStore.getState().logout();
-
-                navigate('/login', {
-                  replace: true,
-                  state: null,
-                });
-              }}
+              onClick={handleLogout}
               className="flex items-center w-full px-3 py-2 text-xs font-medium rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 transition-colors"
             >
               <LogOut className="w-4 h-4 mr-2.5 text-red-500 dark:text-red-400" />

@@ -14,9 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useUserDetailQuery } from "@/api/user.api";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export function UserDetailPage() {
@@ -47,12 +49,13 @@ export function UserDetailPage() {
     if (!id) return;
     setIsSaving(true);
     try {
-      await api.patch(`/user/${id}`, { username, email });
+      await api.patch(`/api/v1/user/${id}`, { username, email });
       queryClient.invalidateQueries({ queryKey: ["users", "detail", id] });
       queryClient.invalidateQueries({ queryKey: ["users", "list"] });
+      toast.success("Profile updated");
       setIsEditing(false);
     } catch (error) {
-      console.error("Failed to update profile:", error);
+      toast.error(getApiErrorMessage(error, "Failed to update profile"));
     } finally {
       setIsSaving(false);
     }
@@ -78,6 +81,7 @@ export function UserDetailPage() {
           The requested profile could not be loaded.
         </p>
         <Button
+          type="button"
           onClick={() => navigate(-1)}
           className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-medium text-xs h-8 px-3.5 rounded-md border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
         >
@@ -92,6 +96,7 @@ export function UserDetailPage() {
       <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             onClick={() => navigate(-1)}
@@ -109,6 +114,7 @@ export function UserDetailPage() {
 
         {isSelf && !isEditing && (
           <Button
+            type="button"
             onClick={handleStartEditing}
             className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-8 px-3.5 rounded-md shadow-sm transition-colors cursor-pointer"
           >

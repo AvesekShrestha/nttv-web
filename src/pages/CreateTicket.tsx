@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState, useMemo, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UploadCloud,
@@ -83,8 +83,23 @@ export function CreateTicketPage() {
   const navigate = useNavigate();
   const createTicketMutation = useCreateTicketMutation();
 
-  const { data: categoriesResponse } = useCategoriesQuery({ page: 1, limit: 100 });
-  const categories = categoriesResponse?.items || [];
+  const { data: categoriesResponse, isLoading: isCategoriesLoading } = useCategoriesQuery({
+    page: 1,
+    limit: 100,
+  });
+
+  const activeCategories = useMemo(
+    () =>
+      (categoriesResponse?.items ?? []).filter((cat) => {
+        const record = cat as unknown as { is_active?: boolean; status?: string };
+        if (typeof record.is_active === 'boolean') return record.is_active;
+        if (typeof record.status === 'string') {
+          return record.status.toLowerCase() === 'active';
+        }
+        return true;
+      }),
+    [categoriesResponse?.items]
+  );
 
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [formData, setFormData] = useState<TicketFormData>({
@@ -132,8 +147,12 @@ export function CreateTicketPage() {
 
   const validateStep = (step: number): boolean => {
     const newErrors: FormErrors = {};
-    if (step === 1 && !formData.category_id) {
-      newErrors.category_id = 'Please select a category';
+    if (step === 1) {
+      if (!formData.category_id) {
+        newErrors.category_id = 'Please select a category';
+      } else if (!activeCategories.some((c) => c.id === formData.category_id)) {
+        newErrors.category_id = 'Selected category is no longer active';
+      }
     } else if (step === 2) {
       if (!formData.title.trim()) newErrors.title = 'Title is required';
       if (!formData.description.trim()) newErrors.description = 'Description is required';
@@ -176,30 +195,19 @@ export function CreateTicketPage() {
     );
   };
 
-  const selectedCategoryObj = categories.find((c) => c.id === formData.category_id);
+  const selectedCategoryObj = activeCategories.find((c) => c.id === formData.category_id);
   const selectedPriorityObj = PRIORITIES.find((p) => p.value === formData.priority);
 
   return (
     <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
       <div className="w-full flex items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate(-1)}
-            className="h-8 w-8 shrink-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-lg border border-slate-200/80 dark:border-slate-800 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
-              Create New Ticket
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              Submit a support request to the engineering team
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+            Create New Ticket
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            Submit a support request to the engineering team
+          </p>
         </div>
 
         <span className="text-xs font-medium text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
@@ -221,32 +229,36 @@ export function CreateTicketPage() {
                       type="button"
                       disabled={!isDone}
                       onClick={() => isDone && setCurrentStep(s.id)}
-                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${isDone
+                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${
+                        isDone
                           ? 'cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
                           : 'cursor-default'
-                        } ${isActive
+                      } ${
+                        isActive
                           ? 'bg-white dark:bg-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-800'
                           : ''
-                        }`}
+                      }`}
                     >
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${isDone
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${
+                          isDone
                             ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                             : isActive
                               ? 'bg-blue-600 text-white'
                               : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                          }`}
+                        }`}
                       >
                         {isDone ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : s.id}
                       </span>
                       <div className="min-w-0">
                         <p
-                          className={`text-xs font-medium truncate ${isActive
+                          className={`text-xs font-medium truncate ${
+                            isActive
                               ? 'text-slate-900 dark:text-white font-semibold'
                               : isDone
                                 ? 'text-slate-700 dark:text-slate-300'
                                 : 'text-slate-400 dark:text-slate-500'
-                            }`}
+                          }`}
                         >
                           {s.title}
                         </p>
@@ -297,12 +309,17 @@ export function CreateTicketPage() {
                         <select
                           value={formData.category_id}
                           onChange={(e) => handleCategoryChange(e.target.value)}
-                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 cursor-pointer transition-all"
+                          disabled={isCategoriesLoading || activeCategories.length === 0}
+                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition-all"
                         >
                           <option value="" disabled>
-                            Choose a category...
+                            {isCategoriesLoading
+                              ? 'Loading categories...'
+                              : activeCategories.length === 0
+                                ? 'No active categories available'
+                                : 'Choose a category...'}
                           </option>
-                          {categories.map((cat) => (
+                          {activeCategories.map((cat) => (
                             <option key={cat.id} value={cat.id}>
                               {cat.name}
                             </option>
@@ -335,10 +352,11 @@ export function CreateTicketPage() {
                                 onClick={() =>
                                   setFormData((prev) => ({ ...prev, priority: p.value }))
                                 }
-                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${isSelected
+                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${
+                                  isSelected
                                     ? 'border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60'
                                     : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
-                                  }`}
+                                }`}
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
@@ -346,10 +364,11 @@ export function CreateTicketPage() {
                                       className={`w-2 h-2 rounded-full shrink-0 ${p.dotColor}`}
                                     />
                                     <span
-                                      className={`text-xs font-semibold ${isSelected
+                                      className={`text-xs font-semibold ${
+                                        isSelected
                                           ? 'text-slate-900 dark:text-white'
                                           : 'text-slate-700 dark:text-slate-200'
-                                        }`}
+                                      }`}
                                     >
                                       {p.label}
                                     </span>
@@ -360,10 +379,11 @@ export function CreateTicketPage() {
                                 </div>
 
                                 <span
-                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${isSelected
+                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                                    isSelected
                                       ? 'border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200'
                                       : 'border-slate-300 dark:border-slate-700 group-hover:border-slate-400 dark:group-hover:border-slate-500'
-                                    }`}
+                                  }`}
                                 >
                                   {isSelected && (
                                     <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-slate-950" />

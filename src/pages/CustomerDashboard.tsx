@@ -9,7 +9,7 @@ import { useTicketsQuery } from "@/api/ticket.api";
 import { useTicketSummaryQuery } from "@/api/analytics.api";
 import { useAuthStore } from "@/store/auth.store";
 
-const RESOLVED_STATUSES = new Set(["RESOLVED", "CLOSED"]);
+const RESOLVED_STATUSES = new Set(["RESOLVED", "COMPLETED", "CLOSED"]);
 
 function isResolvedTicket(ticket: TicketResponseDTO): boolean {
   const status = (ticket.status ?? "").toUpperCase();
@@ -33,53 +33,51 @@ export function CustomerDashboard() {
     });
 
   const { data: allCustomerTicketsRes, isLoading: isTicketsLoading } =
-    useTicketsQuery({
-      page: 1,
-      limit: 100,
-      user_id: currentUserId,
-      assignment_role: "all",
-    });
+    useTicketsQuery(
+      {
+        page: 1,
+        limit: 100,
+        created_by: currentUserId,
+      },
+      Boolean(currentUserId)
+    );
 
-  const rawItems = useMemo(
+  const customerTickets = useMemo(
     () => allCustomerTicketsRes?.items ?? [],
     [allCustomerTicketsRes?.items]
   );
 
-  const customerTickets = useMemo(() => {
-    if (!currentUserId) return rawItems;
-    const owned = rawItems.filter((t) => t.created_by === currentUserId);
-    return owned.length > 0 ? owned : rawItems;
-  }, [rawItems, currentUserId]);
-
   const { totalCreated, inProgressCount, resolvedCount } = useMemo(() => {
-    if (ticketSummary) {
+    if (allCustomerTicketsRes) {
+      let resolved = 0;
+      let inProgress = 0;
+
+      for (const ticket of customerTickets) {
+        if (isResolvedTicket(ticket)) {
+          resolved += 1;
+        } else {
+          inProgress += 1;
+        }
+      }
+
+      const total = Math.max(
+        allCustomerTicketsRes.total ?? 0,
+        customerTickets.length
+      );
+
       return {
-        totalCreated: ticketSummary.total_tickets,
-        inProgressCount: ticketSummary.unresolved_tickets,
-        resolvedCount: ticketSummary.resolved_tickets,
+        totalCreated: total,
+        inProgressCount: Math.max(0, total - resolved) || inProgress,
+        resolvedCount: resolved,
       };
     }
 
-    let resolved = 0;
-    let inProgress = 0;
-
-    for (const ticket of customerTickets) {
-      if (isResolvedTicket(ticket)) {
-        resolved += 1;
-      } else {
-        inProgress += 1;
-      }
-    }
-
     return {
-      totalCreated:
-        customerTickets.length > 0
-          ? customerTickets.length
-          : (allCustomerTicketsRes?.total ?? 0),
-      inProgressCount: inProgress,
-      resolvedCount: resolved,
+      totalCreated: ticketSummary?.total_tickets ?? 0,
+      inProgressCount: ticketSummary?.unresolved_tickets ?? 0,
+      resolvedCount: ticketSummary?.resolved_tickets ?? 0,
     };
-  }, [ticketSummary, customerTickets, allCustomerTicketsRes?.total]);
+  }, [allCustomerTicketsRes, customerTickets, ticketSummary]);
 
   const filteredTickets = useMemo(() => {
     if (statusFilter === "in_progress") {
@@ -122,14 +120,16 @@ export function CustomerDashboard() {
         const done = isResolvedTicket(ticket);
         return (
           <span
-            className={`inline-flex items-center gap-2 text-xs font-medium ${done
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-amber-600 dark:text-amber-400"
-              }`}
+            className={`inline-flex items-center gap-2 text-xs font-medium ${
+              done
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-amber-600 dark:text-amber-400"
+            }`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${done ? "bg-emerald-500" : "bg-amber-500"
-                }`}
+              className={`w-2 h-2 rounded-full ${
+                done ? "bg-emerald-500" : "bg-amber-500"
+              }`}
             />
             {ticket.status}
           </span>
@@ -148,25 +148,25 @@ export function CustomerDashboard() {
     },
   ];
 
+  const isCardsLoading = isTicketsLoading && isSummaryLoading;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-10 space-y-8 text-slate-900 dark:text-slate-100">
-
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <DashboardCard
           icon={Ticket}
           title="Tickets Created"
-          value={isSummaryLoading ? "—" : totalCreated}
+          value={isCardsLoading ? "—" : totalCreated}
         />
         <DashboardCard
           icon={Clock}
           title="In Progress"
-          value={isSummaryLoading ? "—" : inProgressCount}
+          value={isCardsLoading ? "—" : inProgressCount}
         />
         <DashboardCard
           icon={CheckCircle2}
           title="Resolved"
-          value={isSummaryLoading ? "—" : resolvedCount}
+          value={isCardsLoading ? "—" : resolvedCount}
         />
       </div>
 
@@ -189,10 +189,11 @@ export function CustomerDashboard() {
                   setStatusFilter(key);
                   setPage(1);
                 }}
-                className={`px-3 py-1 rounded-md font-medium transition-colors ${statusFilter === key
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
+                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  statusFilter === key
+                    ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
               >
                 {label}
               </button>
