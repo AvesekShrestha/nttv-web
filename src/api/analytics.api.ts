@@ -236,10 +236,14 @@ export const useTicketAnalyticsQuery = (query: TicketAnalyticsQueryDTO) =>
     queryFn: () => fetchTicketAnalytics(query),
   });
 
-export const useTicketSummaryQuery = (query: TicketAnalyticsQueryDTO) =>
+export const useTicketSummaryQuery = (
+  query: TicketAnalyticsQueryDTO,
+  enabled = true,
+) =>
   useQuery({
     queryKey: analyticsKeys.ticketSummary(query),
     queryFn: () => fetchTicketSummary(query),
+    enabled,
   });
 
 export const useTicketDistributionQuery = (

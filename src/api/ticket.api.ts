@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
-import type { TicketResponseDTO, TicketQueryDTO, TicketCreateDTO } from "@/types/ticket.type";
+import type { TicketResponseDTO, TicketQueryDTO, TicketCreateDTO, TicketCommentResponse, TicketCommentCreateDTO } from "@/types/ticket.type";
 import type { ReassignmentDTO, AssignmentResponseDTO } from "@/types/assignment.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 
@@ -72,6 +72,24 @@ export const escalateTicket = async ({ id, payload }: { id: string; payload: Rea
   const response = await api.post<AssignmentResponseDTO>(`/api/v1/ticket/${id}/escalate`, payload);
   return response.data;
 };
+
+export const fetchTicketComments = async (ticket_id: string): Promise<TicketCommentResponse[]> => {
+  const response = await api.get<TicketCommentResponse[]>(`/api/v1/ticket/${ticket_id}/comment/`);
+  return response.data;
+};
+
+// export const createTicketComment = async (ticket_id: string, payload: TicketCommentCreateDTO): Promise<TicketCommentResponse> => {
+//   const response = await api.post<TicketCommentResponse>(`/api/v1/ticket/${ticket_id}/comment/`);
+//   return response.data;
+// };
+
+
+export const useTicketCommentQuery = (ticket_id: string) => {
+  return useQuery({
+    queryKey: ['ticket-comment'],
+    queryFn: () => fetchTicketComments(ticket_id)
+  })
+}
 
 export const useTicketsQuery = (query: TicketQueryDTO) => {
   return useQuery({

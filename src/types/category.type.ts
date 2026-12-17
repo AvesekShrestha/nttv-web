@@ -15,6 +15,7 @@ export interface CategoryCreateDTO {
 export interface CategoryUpdateDTO {
   name?: string | null;
   description?: string | null;
+  status?: boolean | null
 }
 
 export interface CategoryQueryDTO {

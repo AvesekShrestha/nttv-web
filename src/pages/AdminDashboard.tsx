@@ -12,7 +12,7 @@ import {
   useTicketDistributionQuery,
   useTicketSummaryQuery,
 } from '@/api/analytics.api';
-import { useUsersQuery } from '@/api/user.api';
+import { useUsersByIdsQuery } from '@/api/user.api';
 import { useCategoriesQuery } from '@/api/category.api';
 
 import type {
@@ -76,22 +76,23 @@ const AdminDashboard = () => {
     isError: agentScoresError,
   } = useAllAgentScoresQuery(AGENT_SCORES_QUERY);
 
-  const { data: usersResponse } = useUsersQuery({
-    page: 1,
-    limit: 100,
-  });
-
   const { data: categoriesResponse } = useCategoriesQuery({
     limit: 100,
   });
 
-  const userNameMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const user of usersResponse?.items ?? []) {
-      map.set(user.id, user.username);
+  const agentIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of leaderboard ?? []) {
+      if (entry.agent_id) ids.add(entry.agent_id);
     }
-    return map;
-  }, [usersResponse]);
+    for (const agent of agentScores ?? []) {
+      if (agent.agent_id) ids.add(agent.agent_id);
+    }
+    return Array.from(ids);
+  }, [leaderboard, agentScores]);
+
+  const { userNameMap, isLoading: userNamesLoading } =
+    useUsersByIdsQuery(agentIds);
 
   const categoryNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -139,16 +140,20 @@ const AdminDashboard = () => {
         }),
       ];
 
+      const resolvedName =
+        userNameMap.get(agent.agent_id) ??
+        (userNamesLoading ? 'Loading...' : agent.agent_id);
+
       return [
         {
           agentId: agent.agent_id,
-          agentName: userNameMap.get(agent.agent_id) ?? agent.agent_id,
+          agentName: resolvedName,
           color: SERIES_COLORS[index % SERIES_COLORS.length],
           points,
         },
       ];
     });
-  }, [agentScores, userNameMap]);
+  }, [agentScores, userNameMap, userNamesLoading]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
@@ -295,7 +300,8 @@ const AdminDashboard = () => {
                       </td>
 
                       <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100">
-                        {userNameMap.get(agent.agent_id) ?? agent.agent_id}
+                        {userNameMap.get(agent.agent_id) ??
+                          (userNamesLoading ? 'Loading...' : agent.agent_id)}
                       </td>
 
                       <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">

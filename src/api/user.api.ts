@@ -1,4 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
 import type {
   UserResponseDTO,
@@ -63,6 +64,40 @@ export const useUserDetailQuery = (id: string) => {
     queryFn: () => fetchUserById(id),
     enabled: !!id,
   });
+};
+
+export const useUsersByIdsQuery = (userIds: string[]) => {
+  const uniqueIds = useMemo(
+    () => Array.from(new Set(userIds.filter(Boolean))),
+    [userIds]
+  );
+
+  const queries = useQueries({
+    queries: uniqueIds.map((id) => ({
+      queryKey: ["users", "detail", id],
+      queryFn: () => fetchUserById(id),
+      enabled: !!id,
+      staleTime: 5 * 60 * 1000,
+    })),
+  });
+
+  const isLoading = queries.some((q) => q.isLoading);
+
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    queries.forEach((query, index) => {
+      const id = uniqueIds[index];
+      if (query.data?.username) {
+        map.set(id, query.data.username);
+      }
+    });
+    return map;
+  }, [queries, uniqueIds]);
+
+  return {
+    userNameMap,
+    isLoading,
+  };
 };
 
 export const fetchCurrentUser = async (): Promise<AuthUser> => {

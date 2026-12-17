@@ -19,12 +19,18 @@ export interface TicketActivityResponseDTO {
   created_at: string;
 }
 
+export interface TicketLocation {
+  latitude: number
+  longitude: number
+}
+
 export interface TicketResponseDTO {
   id: string;
   title: string;
   description: string;
   priority: TicketPriority | string;
   status: TicketStatus | string;
+  location: TicketLocation;
   category_id: string;
   created_by: string;
   current_assignment_id: string | null;
@@ -43,7 +49,7 @@ export interface TicketQueryDTO {
   category_id?: string | null;
   user_id?: string;
   created_by?: string;
-  assignment_role: "responsible" | "backup" | "all";
+  assignment_role?: "responsible" | "backup" | "all";
   search?: string;
 }
 
@@ -60,4 +66,18 @@ export interface TicketCreateDTO {
   description: string;
   priority?: TicketPriority;
   category_id: string;
+  location: TicketLocation;
 }
+
+export interface TicketCommentResponse {
+  id: string
+  ticket_id: string
+  created_by: string
+  content: string
+  created_at: string | null
+}
+
+export interface TicketCommentCreateDTO {
+  content: string
+}
+
