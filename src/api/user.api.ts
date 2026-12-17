@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { api } from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/utils";
 import type {
   UserResponseDTO,
   CreateStaffDTO,
@@ -11,16 +13,19 @@ import type { AuthUser } from "@/types/auth.type";
 export const fetchUsers = async (
   query: UserQueryDTO
 ): Promise<PaginatedResponse<UserResponseDTO>> => {
-  const response = await api.get<PaginatedResponse<UserResponseDTO>>("/api/v1/user/", {
-    params: {
-      page: query.page,
-      limit: query.limit,
-      role: query.role || undefined,
-      level: query.level || undefined,
-      is_active: query.is_active,
-      search: query.search?.trim() || undefined,
-    },
-  });
+  const response = await api.get<PaginatedResponse<UserResponseDTO>>(
+    "/api/v1/user/",
+    {
+      params: {
+        page: query.page,
+        limit: query.limit,
+        role: query.role || undefined,
+        level: query.level || undefined,
+        is_active: query.is_active,
+        search: query.search?.trim() || undefined,
+      },
+    }
+  );
 
   return response.data;
 };
@@ -44,11 +49,6 @@ export const useUserStatsQuery = () => {
     activeUsers: activeQuery.data?.total ?? 0,
     agentsCount: agentsQuery.data?.total ?? 0,
     adminsCount: adminsQuery.data?.total ?? 0,
-    isLoading:
-      totalQuery.isLoading ||
-      activeQuery.isLoading ||
-      agentsQuery.isLoading ||
-      adminsQuery.isLoading,
   };
 };
 
@@ -86,9 +86,13 @@ export const useCreateStaffMutation = () => {
       return response.data;
     },
     onSuccess: () => {
+      toast.success("Staff member created");
       queryClient.invalidateQueries({
         queryKey: ["users", "list"],
       });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to create staff member"));
     },
   });
 };

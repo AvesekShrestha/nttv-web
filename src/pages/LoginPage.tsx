@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Mail,
   Lock,
@@ -39,9 +39,6 @@ export function LoginPage() {
   const isLoading = useAuthStore((state) => state.isLoading);
 
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const from = location.state?.from?.pathname || "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,7 +58,7 @@ export function LoginPage() {
         password,
       });
 
-      navigate(from, { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (error: unknown) {
       setError(getLoginError(error));
     }

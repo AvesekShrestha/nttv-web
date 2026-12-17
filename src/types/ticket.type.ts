@@ -43,7 +43,7 @@ export interface TicketQueryDTO {
   category_id?: string | null;
   user_id?: string;
   created_by?: string;
-  assignment_role: "responsible" | "backup" | "all";
+  assignment_role?: "responsible" | "backup" | "all";
   search?: string;
 }
 
