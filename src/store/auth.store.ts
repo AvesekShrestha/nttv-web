@@ -4,9 +4,15 @@ import type {
   AuthUser,
   LoginCredentials,
   RegisterCredentials,
-} from "../types/auth.type";
+} from "@/types/auth.type";
 
-import { authService } from "../api/auth.api";
+import {
+  login,
+  register,
+  logout,
+  refresh,
+} from "@/api/auth.api";
+
 import { fetchCurrentUser } from "@/api/user.api";
 
 interface AuthState {
@@ -37,11 +43,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   initialized: false,
 
+  // ==================== LOGIN ====================
+
   login: async (credentials) => {
     set({ isLoading: true });
 
     try {
-      const response = await authService.login(credentials);
+      const response = await login(credentials);
 
       set({
         user: response.user,
@@ -54,28 +62,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  // ==================== REGISTER ====================
+
   register: async (credentials) => {
     set({ isLoading: true });
 
     try {
-      await authService.register(credentials);
+      await register(credentials);
     } finally {
       set({ isLoading: false });
     }
   },
 
+  // ==================== LOGOUT ====================
+
   logout: async () => {
+    set({ isLoading: true });
+
     try {
-      await authService.logout();
+      await logout();
     } finally {
       set({
         user: null,
         accessToken: null,
         isAuthenticated: false,
         initialized: true,
+        isLoading: false,
       });
     }
   },
+
+  // ==================== INITIALIZE ====================
 
   initialize: async () => {
     if (get().initialized) return;
@@ -88,26 +105,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ isLoading: true });
 
       try {
-        const response = await authService.refresh();
+        const response = await refresh();
 
         set({
           accessToken: response.access_token,
         });
 
-        const user = await fetchCurrentUser()
+        const user = await fetchCurrentUser();
 
         set({
           user,
           isAuthenticated: true,
         });
-      } catch (error) {
+      } catch {
         set({
           user: null,
           accessToken: null,
           isAuthenticated: false,
         });
-
-        throw error;
       } finally {
         set({
           isLoading: false,
@@ -123,9 +138,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  // ==================== TOKEN ====================
+
   setAccessToken: (token) => {
     set({ accessToken: token });
   },
+
+  // ==================== CLEAR AUTH ====================
 
   clearAuth: () => {
     set({

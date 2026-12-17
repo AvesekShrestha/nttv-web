@@ -4,10 +4,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { AxiosError } from "axios";
 
 import { api } from "@/lib/axios";
-import { getApiErrorMessage } from "@/lib/utils";
 
+import type { ApiErrorResponse } from "@/types/error.response.type";
 import type {
   TeamResponseDTO,
   TeamDetailResponseDTO,
@@ -19,8 +20,10 @@ import type {
 
 import type { PaginatedResponse } from "@/types/pagination.type";
 
+// ==================== API FUNCTIONS ====================
+
 export const fetchTeams = async (
-  query: TeamQueryDTO
+  query: TeamQueryDTO,
 ): Promise<PaginatedResponse<TeamDetailResponseDTO>> => {
   const response = await api.get<
     PaginatedResponse<TeamDetailResponseDTO>
@@ -40,22 +43,35 @@ export const fetchTeams = async (
   return response.data;
 };
 
+export const fetchTeamById = async (
+  id: string,
+): Promise<TeamDetailResponseDTO> => {
+  const response = await api.get<TeamDetailResponseDTO>(
+    `/api/v1/team/${id}`,
+  );
+
+  return response.data;
+};
+
+export const fetchTeamsBulk = async (
+  payload: BulkTeamRequestDTO,
+): Promise<TeamDetailResponseDTO[]> => {
+  const response = await api.post<TeamDetailResponseDTO[]>(
+    "/api/v1/team/bulk",
+    payload,
+  );
+
+  return response.data;
+};
+
+// ==================== QUERY HOOKS ====================
+
 export const useTeamsQuery = (query: TeamQueryDTO) => {
   return useQuery({
     queryKey: ["teams", "list", query],
     queryFn: () => fetchTeams(query),
     placeholderData: (previousData) => previousData,
   });
-};
-
-export const fetchTeamById = async (
-  id: string
-): Promise<TeamDetailResponseDTO> => {
-  const response = await api.get<TeamDetailResponseDTO>(
-    `/api/v1/team/${id}`
-  );
-
-  return response.data;
 };
 
 export const useTeamDetailQuery = (id: string) => {
@@ -66,17 +82,6 @@ export const useTeamDetailQuery = (id: string) => {
   });
 };
 
-export const fetchTeamsBulk = async (
-  payload: BulkTeamRequestDTO
-): Promise<TeamDetailResponseDTO[]> => {
-  const response = await api.post<TeamDetailResponseDTO[]>(
-    "/api/v1/team/bulk",
-    payload
-  );
-
-  return response.data;
-};
-
 export const useTeamsBulkQuery = (teamIds: string[]) => {
   return useQuery({
     queryKey: ["teams", "bulk", teamIds],
@@ -85,16 +90,18 @@ export const useTeamsBulkQuery = (teamIds: string[]) => {
   });
 };
 
+// ==================== MUTATION HOOKS ====================
+
 export const useCreateTeamMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (
-      payload: TeamCreateDTO
+      payload: TeamCreateDTO,
     ): Promise<TeamResponseDTO> => {
       const response = await api.post<TeamResponseDTO>(
         "/api/v1/team/",
-        payload
+        payload,
       );
 
       return response.data;
@@ -102,13 +109,16 @@ export const useCreateTeamMutation = () => {
 
     onSuccess: () => {
       toast.success("Team created");
+
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
     },
 
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to create team"));
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to create team",
+      );
     },
   });
 };
@@ -126,7 +136,7 @@ export const useUpdateTeamMutation = () => {
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.patch<TeamDetailResponseDTO>(
         `/api/v1/team/${id}`,
-        payload
+        payload,
       );
 
       return response.data;
@@ -134,6 +144,7 @@ export const useUpdateTeamMutation = () => {
 
     onSuccess: (_, variables) => {
       toast.success("Team updated");
+
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -143,8 +154,10 @@ export const useUpdateTeamMutation = () => {
       });
     },
 
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to update team"));
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to update team",
+      );
     },
   });
 };
@@ -155,7 +168,7 @@ export const useDeleteTeamMutation = () => {
   return useMutation({
     mutationFn: async (id: string): Promise<boolean> => {
       const response = await api.delete<boolean>(
-        `/api/v1/team/${id}`
+        `/api/v1/team/${id}`,
       );
 
       return response.data;
@@ -163,6 +176,7 @@ export const useDeleteTeamMutation = () => {
 
     onSuccess: (_, id) => {
       toast.success("Team deleted");
+
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -172,8 +186,10 @@ export const useDeleteTeamMutation = () => {
       });
     },
 
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to delete team"));
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to delete team",
+      );
     },
   });
 };
@@ -190,7 +206,7 @@ export const useAddTeamMemberMutation = () => {
       memberId: string;
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.post<TeamDetailResponseDTO>(
-        `/api/v1/team/${teamId}/member/${memberId}`
+        `/api/v1/team/${teamId}/member/${memberId}`,
       );
 
       return response.data;
@@ -198,6 +214,7 @@ export const useAddTeamMemberMutation = () => {
 
     onSuccess: (_, variables) => {
       toast.success("Member added to team");
+
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -207,8 +224,10 @@ export const useAddTeamMemberMutation = () => {
       });
     },
 
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to add member"));
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to add member",
+      );
     },
   });
 };
@@ -225,7 +244,7 @@ export const useRemoveTeamMemberMutation = () => {
       memberId: string;
     }): Promise<TeamDetailResponseDTO> => {
       const response = await api.delete<TeamDetailResponseDTO>(
-        `/api/v1/team/${teamId}/member/${memberId}`
+        `/api/v1/team/${teamId}/member/${memberId}`,
       );
 
       return response.data;
@@ -233,6 +252,7 @@ export const useRemoveTeamMemberMutation = () => {
 
     onSuccess: (_, variables) => {
       toast.success("Member removed from team");
+
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
@@ -242,8 +262,10 @@ export const useRemoveTeamMemberMutation = () => {
       });
     },
 
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to remove member"));
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to remove member",
+      );
     },
   });
 };

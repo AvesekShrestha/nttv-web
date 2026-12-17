@@ -19,7 +19,7 @@ export interface TicketActivityResponseDTO {
   created_at: string;
 }
 
-export interface TicketLocation {
+export interface TicketLocationDTO {
   latitude: number
   longitude: number
 }
@@ -30,7 +30,7 @@ export interface TicketResponseDTO {
   description: string;
   priority: TicketPriority | string;
   status: TicketStatus | string;
-  location: TicketLocation;
+  location: TicketLocationDTO;
   category_id: string;
   created_by: string;
   current_assignment_id: string | null;
@@ -66,7 +66,7 @@ export interface TicketCreateDTO {
   description: string;
   priority?: TicketPriority;
   category_id: string;
-  location: TicketLocation;
+  location?: TicketLocationDTO;
 }
 
 export interface TicketCommentResponse {

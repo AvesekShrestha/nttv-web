@@ -1,8 +1,16 @@
 import { useMemo } from "react";
-import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueries,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { AxiosError } from "axios";
+
 import { api } from "@/lib/axios";
-import { getApiErrorMessage } from "@/lib/utils";
+
+import type { ApiErrorResponse } from "@/types/error.response.type";
 import type {
   UserResponseDTO,
   CreateStaffDTO,
@@ -12,7 +20,7 @@ import type { PaginatedResponse } from "@/types/pagination.type";
 import type { AuthUser } from "@/types/auth.type";
 
 export const fetchUsers = async (
-  query: UserQueryDTO
+  query: UserQueryDTO,
 ): Promise<PaginatedResponse<UserResponseDTO>> => {
   const response = await api.get<PaginatedResponse<UserResponseDTO>>(
     "/api/v1/user/",
@@ -25,7 +33,7 @@ export const fetchUsers = async (
         is_active: query.is_active,
         search: query.search?.trim() || undefined,
       },
-    }
+    },
   );
 
   return response.data;
@@ -41,9 +49,21 @@ export const useUsersQuery = (query: UserQueryDTO) => {
 
 export const useUserStatsQuery = () => {
   const totalQuery = useUsersQuery({ page: 1, limit: 1 });
-  const activeQuery = useUsersQuery({ page: 1, limit: 1, is_active: true });
-  const agentsQuery = useUsersQuery({ page: 1, limit: 1, role: "AGENT" });
-  const adminsQuery = useUsersQuery({ page: 1, limit: 1, role: "ADMIN" });
+  const activeQuery = useUsersQuery({
+    page: 1,
+    limit: 1,
+    is_active: true,
+  });
+  const agentsQuery = useUsersQuery({
+    page: 1,
+    limit: 1,
+    role: "AGENT",
+  });
+  const adminsQuery = useUsersQuery({
+    page: 1,
+    limit: 1,
+    role: "ADMIN",
+  });
 
   return {
     totalUsers: totalQuery.data?.total ?? 0,
@@ -53,7 +73,9 @@ export const useUserStatsQuery = () => {
   };
 };
 
-export const fetchUserById = async (id: string): Promise<UserResponseDTO> => {
+export const fetchUserById = async (
+  id: string,
+): Promise<UserResponseDTO> => {
   const response = await api.get<UserResponseDTO>(`/api/v1/user/${id}`);
   return response.data;
 };
@@ -69,7 +91,7 @@ export const useUserDetailQuery = (id: string) => {
 export const useUsersByIdsQuery = (userIds: string[]) => {
   const uniqueIds = useMemo(
     () => Array.from(new Set(userIds.filter(Boolean))),
-    [userIds]
+    [userIds],
   );
 
   const queries = useQueries({
@@ -81,16 +103,19 @@ export const useUsersByIdsQuery = (userIds: string[]) => {
     })),
   });
 
-  const isLoading = queries.some((q) => q.isLoading);
+  const isLoading = queries.some((query) => query.isLoading);
 
   const userNameMap = useMemo(() => {
     const map = new Map<string, string>();
+
     queries.forEach((query, index) => {
       const id = uniqueIds[index];
+
       if (query.data?.username) {
         map.set(id, query.data.username);
       }
     });
+
     return map;
   }, [queries, uniqueIds]);
 
@@ -116,18 +141,29 @@ export const useCreateStaffMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: CreateStaffDTO): Promise<UserResponseDTO> => {
-      const response = await api.post<UserResponseDTO>("/api/v1/user/", payload);
+    mutationFn: async (
+      payload: CreateStaffDTO,
+    ): Promise<UserResponseDTO> => {
+      const response = await api.post<UserResponseDTO>(
+        "/api/v1/user/",
+        payload,
+      );
+
       return response.data;
     },
+
     onSuccess: () => {
       toast.success("Staff member created");
+
       queryClient.invalidateQueries({
         queryKey: ["users", "list"],
       });
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to create staff member"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to create staff member",
+      );
     },
   });
 };

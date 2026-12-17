@@ -11,148 +11,267 @@ import {
   Award,
   Hash,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
 
 import { useAuthStore } from "@/store/auth.store";
-import { authService } from "@/api/auth.api";
-import { Button } from "@/components/ui/button";
 import {
-  OTP_MAX_ATTEMPTS,
-  clearOtpSession,
-  formatSeconds,
-  getFriendlyOtpError,
-  getOtpSession,
-  startOtpSession,
-} from "@/lib/otp-state";
+  useResendOtpMutation,
+  useVerifyOtpMutation,
+} from "@/api/auth.api";
+import { Button } from "@/components/ui/button";
+
+import { localstorageUtil } from "@/lib/localstorage";
+
+import type {
+  OTPResendDTO,
+  OTPVerifyDTO,
+} from "@/types/auth.type";
+import type { ApiErrorResponse } from "@/types/error.response.type";
+import type { OtpSession } from "@/types/otp.type";
+
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_EXPIRY_SECONDS = 300;
+const OTP_RESEND_COOLDOWN = 60;
+
+const getStorageKey = (email: string) => `otp_session_${email}`;
+
+const formatSeconds = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+
+  return `${String(minutes).padStart(2, "0")}:${String(
+    remainingSeconds,
+  ).padStart(2, "0")}`;
+};
+
+const getRemainingSeconds = (timestamp: number) =>
+  Math.max(0, Math.ceil((timestamp - Date.now()) / 1000));
+
+const getErrorMessage = (err: unknown, fallback: string) => {
+  const error = err as AxiosError<ApiErrorResponse>;
+
+  return error.response?.data?.message || fallback;
+};
+
+// ==================== PROFILE PAGE ====================
 
 export function ProfilePage() {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
 
+  const resendOtpMutation = useResendOtpMutation();
+  const verifyOtpMutation = useVerifyOtpMutation();
+
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const [isSending, setIsSending] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
   const [otpError, setOtpError] = useState("");
+
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [attemptsUsed, setAttemptsUsed] = useState(0);
 
+  const isSending = resendOtpMutation.isPending;
+  const isVerifying = verifyOtpMutation.isPending;
+
   const email = user?.email || "";
   const isVerified = Boolean(user?.is_active);
 
+  const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
+
+  // ==================== OTP SESSION SYNC ====================
+
   useEffect(() => {
-    if (!email) return;
+    if (!email || isVerified) return;
 
     const sync = () => {
-      const session = getOtpSession(email);
-      if (!session) {
+      const session = localstorageUtil.get<OtpSession>(
+        getStorageKey(email),
+      );
+
+      if (!session || Date.now() >= session.expiresAt) {
+        localstorageUtil.remove(getStorageKey(email));
+
+        setOtpSent(false);
         setSecondsLeft(0);
         setResendCooldown(0);
         setAttemptsUsed(0);
+
         return;
       }
-      const now = Date.now();
-      const remaining = Math.max(0, Math.ceil((session.expiresAt - now) / 1000));
-      setSecondsLeft(remaining);
+
+      setOtpSent(true);
+      setSecondsLeft(getRemainingSeconds(session.expiresAt));
       setResendCooldown(
-        Math.max(0, Math.ceil((session.resendAvailableAt - now) / 1000))
+        getRemainingSeconds(session.resendAvailableAt),
       );
       setAttemptsUsed(session.attempts);
-      if (remaining > 0) setOtpSent(true);
     };
 
     sync();
+
     const timer = setInterval(sync, 1000);
+
     return () => clearInterval(timer);
-  }, [email]);
+  }, [email, isVerified]);
 
   if (!user) return null;
+
+  // ==================== REQUEST OTP ====================
 
   const handleRequestCode = async () => {
     if (!email || isSending || resendCooldown > 0) return;
 
     setOtpError("");
-    setIsSending(true);
 
     try {
-      await authService.resendOtp(email);
-      const fresh = startOtpSession(email);
-      setSecondsLeft(Math.ceil((fresh.expiresAt - Date.now()) / 1000));
-      setResendCooldown(Math.ceil((fresh.resendAvailableAt - Date.now()) / 1000));
+      const payload: OTPResendDTO = {
+        email,
+      };
+
+      await resendOtpMutation.mutateAsync(payload);
+
+      const now = Date.now();
+
+      const session: OtpSession = {
+        expiresAt: now + OTP_EXPIRY_SECONDS * 1000,
+        resendAvailableAt: now + OTP_RESEND_COOLDOWN * 1000,
+        attempts: 0,
+      };
+
+      localstorageUtil.set<OtpSession>(
+        getStorageKey(email),
+        session,
+      );
+
+      setSecondsLeft(OTP_EXPIRY_SECONDS);
+      setResendCooldown(OTP_RESEND_COOLDOWN);
       setAttemptsUsed(0);
       setOtpCode("");
       setOtpSent(true);
-      toast.success("Verification code sent to your email");
     } catch (err) {
-      const parsed = getFriendlyOtpError(err, email);
-      setOtpError(parsed.message);
-    } finally {
-      setIsSending(false);
+      setOtpError(
+        getErrorMessage(err, "Failed to send verification code"),
+      );
     }
   };
 
-  const handleVerifyCode = async (e: React.FormEvent<HTMLFormElement>) => {
+  // ==================== VERIFY OTP ====================
+
+  const handleVerifyCode = async (
+    e: React.FormEvent<HTMLFormElement>,
+  ) => {
     e.preventDefault();
-    if (!email || isVerifying || otpCode.trim().length < 6) return;
+
+    if (
+      !email ||
+      isVerifying ||
+      otpCode.trim().length !== 6 ||
+      isLocked ||
+      secondsLeft <= 0
+    ) {
+      return;
+    }
 
     setOtpError("");
-    setIsVerifying(true);
 
     try {
-      const ok = await authService.verifyOtp(email, otpCode.trim());
-      if (ok) {
-        clearOtpSession(email);
-        setOtpSent(false);
-        setOtpCode("");
-        toast.success("Email verified successfully");
-        await queryClient.invalidateQueries({ queryKey: ["users"] });
-        useAuthStore.setState((state) => ({
-          user: state.user ? { ...state.user, is_active: true } : null,
-        }));
+      const payload: OTPVerifyDTO = {
+        email,
+        otp: otpCode.trim(),
+      };
+
+      const ok = await verifyOtpMutation.mutateAsync(payload);
+
+      if (!ok) {
+        handleFailedAttempt("Invalid verification code");
+        return;
       }
+
+      localstorageUtil.remove(getStorageKey(email));
+
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpError("");
+      setSecondsLeft(0);
+      setResendCooldown(0);
+      setAttemptsUsed(0);
+
+      useAuthStore.setState((state) => ({
+        user: state.user
+          ? { ...state.user, is_active: true }
+          : null,
+      }));
+
+      await queryClient.invalidateQueries({
+        queryKey: ["users"],
+      });
+
     } catch (err) {
-      const parsed = getFriendlyOtpError(err, email);
-      setOtpError(parsed.message);
-      const session = getOtpSession(email);
-      setAttemptsUsed(session?.attempts ?? 0);
-    } finally {
-      setIsVerifying(false);
+      handleFailedAttempt(
+        getErrorMessage(err, "Invalid verification code"),
+      );
     }
   };
 
-  const initials = (user.username || "U").slice(0, 2).toUpperCase();
-  const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
+  // ==================== FAILED ATTEMPT ====================
+
+  const handleFailedAttempt = (message: string) => {
+    const storageKey = getStorageKey(email);
+    const session = localstorageUtil.get<OtpSession>(storageKey);
+
+    if (session) {
+      const updatedSession: OtpSession = {
+        ...session,
+        attempts: session.attempts + 1,
+      };
+
+      localstorageUtil.set<OtpSession>(storageKey, updatedSession);
+      setAttemptsUsed(updatedSession.attempts);
+    }
+
+    setOtpError(message);
+  };
+
+  // ==================== DERIVED STATES ====================
+
+  const initials = (user.username || "U")
+    .slice(0, 2)
+    .toUpperCase();
+
+  // ==================== UI ====================
 
   return (
     <div className="min-h-screen bg-slate-50/80 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
       {/* Full-Width Top Bar */}
+
       <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0">
             {initials}
           </div>
+
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-lg font-semibold tracking-tight">
                 {user.username}
               </h1>
+
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${
-                  isVerified
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isVerified
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
+                  }`}
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isVerified ? "bg-emerald-500" : "bg-amber-500"
-                  }`}
+                  className={`w-1.5 h-1.5 rounded-full ${isVerified ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
                 />
+
                 {isVerified ? "Email Verified" : "Email Unverified"}
               </span>
             </div>
+
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {user.email}
             </p>
@@ -161,13 +280,16 @@ export function ProfilePage() {
       </div>
 
       {/* 2-Column Content */}
+
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Left 2/3: Account Information */}
+        {/* Account Information */}
+
         <section className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
           <div className="px-6 py-4">
             <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
               Account Information
             </h2>
+
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Your portal identity, access role, and timestamps
             </p>
@@ -179,7 +301,8 @@ export function ProfilePage() {
                 <User className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Username</span>
               </div>
-              <p className="text-[14px] font-medium text-slate-900 dark:text-slate-100">
+
+              <p className="text-[14px] font-medium">
                 {user.username}
               </p>
             </div>
@@ -189,7 +312,8 @@ export function ProfilePage() {
                 <Mail className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Email Address</span>
               </div>
-              <p className="text-[14px] font-medium text-slate-900 dark:text-slate-100">
+
+              <p className="text-[14px] font-medium">
                 {user.email}
               </p>
             </div>
@@ -199,7 +323,8 @@ export function ProfilePage() {
                 <Shield className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Role</span>
               </div>
-              <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-800 dark:text-slate-200">
+
+              <p className="text-[13px] font-semibold uppercase tracking-wide">
                 {user.role}
               </p>
             </div>
@@ -209,7 +334,8 @@ export function ProfilePage() {
                 <Award className="w-3.5 h-3.5 text-indigo-500" />
                 <span>Level</span>
               </div>
-              <p className="text-[13px] font-medium text-slate-800 dark:text-slate-200">
+
+              <p className="text-[13px] font-medium">
                 {user.level || "N/A"}
               </p>
             </div>
@@ -219,6 +345,7 @@ export function ProfilePage() {
                 <Hash className="w-3.5 h-3.5 text-indigo-500" />
                 <span>User ID</span>
               </div>
+
               <p className="text-xs font-mono text-slate-600 dark:text-slate-300">
                 {user.id}
               </p>
@@ -233,6 +360,7 @@ export function ProfilePage() {
                 ? new Date(user.created_at).toLocaleString()
                 : "N/A"}
             </span>
+
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
               Updated:{" "}
@@ -243,12 +371,14 @@ export function ProfilePage() {
           </div>
         </section>
 
-        {/* Right 1/3: Email Verification Card */}
+        {/* Email Verification */}
+
         <aside className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
           <div className="px-5 py-4 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Email Verification
             </h3>
+
             {secondsLeft > 0 && !isVerified && (
               <span className="inline-flex items-center gap-1 text-xs font-mono font-medium text-indigo-600 dark:text-indigo-400">
                 <Clock className="w-3.5 h-3.5" />
@@ -261,10 +391,12 @@ export function ProfilePage() {
             {isVerified ? (
               <div className="flex items-start gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+
                 <div className="space-y-0.5">
                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     Verified Account
                   </p>
+
                   <p className="text-xs text-emerald-600/90 dark:text-emerald-400/90 leading-relaxed">
                     Your email ownership is confirmed and active.
                   </p>
@@ -274,6 +406,7 @@ export function ProfilePage() {
               <>
                 <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+
                   <p>
                     Verify{" "}
                     <span className="font-medium text-slate-900 dark:text-white">
@@ -283,8 +416,13 @@ export function ProfilePage() {
                   </p>
                 </div>
 
+                {/* OTP Input */}
+
                 {otpSent && (
-                  <form onSubmit={handleVerifyCode} className="space-y-3 pt-1">
+                  <form
+                    onSubmit={handleVerifyCode}
+                    className="space-y-3 pt-1"
+                  >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <label
@@ -293,21 +431,27 @@ export function ProfilePage() {
                         >
                           Enter 6-digit code
                         </label>
+
                         {attemptsUsed > 0 && !isLocked && (
                           <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
                             {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
                           </span>
                         )}
                       </div>
+
                       <input
                         id="profile-otp"
                         type="text"
                         inputMode="numeric"
                         maxLength={6}
-                        disabled={isVerifying || isLocked}
+                        disabled={
+                          isVerifying || isLocked || secondsLeft <= 0
+                        }
                         value={otpCode}
                         onChange={(e) => {
-                          setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                          setOtpCode(
+                            e.target.value.replace(/\D/g, "").slice(0, 6),
+                          );
                           setOtpError("");
                         }}
                         placeholder="000000"
@@ -317,13 +461,20 @@ export function ProfilePage() {
 
                     <Button
                       type="submit"
-                      disabled={isVerifying || isLocked || otpCode.length < 6}
+                      disabled={
+                        isVerifying ||
+                        isLocked ||
+                        secondsLeft <= 0 ||
+                        otpCode.length < 6
+                      }
                       className="w-full h-9 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer"
                     >
                       {isVerifying ? "Verifying..." : "Confirm Code"}
                     </Button>
                   </form>
                 )}
+
+                {/* OTP Error */}
 
                 {otpError && (
                   <div
@@ -334,35 +485,48 @@ export function ProfilePage() {
                   </div>
                 )}
 
+                {/* Request / Resend OTP */}
+
                 <Button
                   type="button"
                   variant={otpSent ? "outline" : "default"}
                   disabled={isSending || resendCooldown > 0}
                   onClick={handleRequestCode}
-                  className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${
-                    !otpSent
-                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                      : "border-slate-200 dark:border-slate-700"
-                  }`}
+                  className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${!otpSent
+                    ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                    : "border-slate-200 dark:border-slate-700"
+                    }`}
                 >
                   {otpSent ? (
                     <>
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""}`}
+                        className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""
+                          }`}
                       />
+
                       {isSending
                         ? "Sending..."
                         : resendCooldown > 0
-                        ? `Resend in ${resendCooldown}s`
-                        : "Request New Code"}
+                          ? `Resend in ${resendCooldown}s`
+                          : "Request New Code"}
                     </>
                   ) : (
                     <>
                       <Send className="w-3.5 h-3.5" />
-                      {isSending ? "Sending Code..." : "Send Verification Code"}
+
+                      {isSending
+                        ? "Sending Code..."
+                        : "Send Verification Code"}
                     </>
                   )}
                 </Button>
+
+                {isLocked && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400">
+                    Maximum verification attempts reached. Request a new
+                    code when the resend cooldown expires.
+                  </p>
+                )}
               </>
             )}
           </div>

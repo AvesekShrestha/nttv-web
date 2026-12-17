@@ -1,19 +1,39 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { AxiosError } from "axios";
+
 import { api } from "@/lib/axios";
-import type { TicketResponseDTO, TicketQueryDTO, TicketCreateDTO, TicketCommentResponse } from "@/types/ticket.type";
-import type { ReassignmentDTO, AssignmentResponseDTO } from "@/types/assignment.type";
-import { getApiErrorMessage } from "@/lib/utils";
 import { analyticsKeys } from "@/api/analytics.api";
+
+import type { ApiErrorResponse } from "@/types/error.response.type";
+import type {
+  TicketResponseDTO,
+  TicketQueryDTO,
+  TicketCreateDTO,
+  TicketCommentCreateDTO,
+  TicketCommentResponse,
+} from "@/types/ticket.type";
+import type {
+  ReassignmentDTO,
+  AssignmentResponseDTO,
+} from "@/types/assignment.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
+
+// ==================== TYPES ====================
 
 export interface CreateTicketInput {
   payload: TicketCreateDTO;
   file?: File | null;
 }
 
+// ==================== API FUNCTIONS ====================
+
 export const fetchTickets = async (
-  query: TicketQueryDTO
+  query: TicketQueryDTO,
 ): Promise<PaginatedResponse<TicketResponseDTO>> => {
   const response = await api.get<PaginatedResponse<TicketResponseDTO>>(
     "/api/v1/ticket/",
@@ -21,9 +41,14 @@ export const fetchTickets = async (
       params: {
         page: query.page,
         limit: query.limit,
-        status: query.status && query.status !== "all" ? query.status : undefined,
+        status:
+          query.status && query.status !== "all"
+            ? query.status
+            : undefined,
         priority:
-          query.priority && query.priority !== "all" ? query.priority : undefined,
+          query.priority && query.priority !== "all"
+            ? query.priority
+            : undefined,
         category_id:
           query.category_id && query.category_id !== "all"
             ? query.category_id
@@ -33,25 +58,29 @@ export const fetchTickets = async (
         search: query.search?.trim() || undefined,
         created_by: query.created_by,
       },
-    }
+    },
   );
 
   return response.data;
 };
 
 export const fetchTicketById = async (
-  id: string
+  id: string,
 ): Promise<TicketResponseDTO> => {
-  const response = await api.get<TicketResponseDTO>(`/api/v1/ticket/${id}`);
+  const response = await api.get<TicketResponseDTO>(
+    `/api/v1/ticket/${id}`,
+  );
+
   return response.data;
 };
 
 export const fetchTicketAssignments = async (
-  ticketId: string
+  ticketId: string,
 ): Promise<AssignmentResponseDTO[]> => {
   const response = await api.get<AssignmentResponseDTO[]>(
-    `/api/v1/ticket/${ticketId}/assignments`
+    `/api/v1/ticket/${ticketId}/assignments`,
   );
+
   return response.data;
 };
 
@@ -60,38 +89,48 @@ export const createTicket = async ({
   file,
 }: CreateTicketInput): Promise<TicketResponseDTO> => {
   const formData = new FormData();
+
   formData.append("payload", JSON.stringify(payload));
+
   if (file) {
     formData.append("file", file);
   }
 
   const response = await api.post<TicketResponseDTO>(
     "/api/v1/ticket/",
-    formData
+    formData,
   );
+
   return response.data;
 };
 
-export const deleteTicket = async (id: string): Promise<boolean> => {
-  const response = await api.delete<boolean>(`/api/v1/ticket/${id}`);
+export const deleteTicket = async (
+  id: string,
+): Promise<boolean> => {
+  const response = await api.delete<boolean>(
+    `/api/v1/ticket/${id}`,
+  );
+
   return response.data;
 };
 
 export const acknowledgeTicket = async (
-  id: string
+  id: string,
 ): Promise<TicketResponseDTO> => {
   const response = await api.post<TicketResponseDTO>(
-    `/api/v1/ticket/${id}/acknowldege`
+    `/api/v1/ticket/${id}/acknowldege`,
   );
+
   return response.data;
 };
 
 export const completeTicket = async (
-  id: string
+  id: string,
 ): Promise<TicketResponseDTO> => {
   const response = await api.post<TicketResponseDTO>(
-    `/api/v1/ticket/${id}/complete`
+    `/api/v1/ticket/${id}/complete`,
   );
+
   return response.data;
 };
 
@@ -104,8 +143,9 @@ export const forwardTicket = async ({
 }): Promise<AssignmentResponseDTO> => {
   const response = await api.post<AssignmentResponseDTO>(
     `/api/v1/ticket/${id}/forward`,
-    payload
+    payload,
   );
+
   return response.data;
 };
 
@@ -118,30 +158,72 @@ export const escalateTicket = async ({
 }): Promise<AssignmentResponseDTO> => {
   const response = await api.post<AssignmentResponseDTO>(
     `/api/v1/ticket/${id}/escalate`,
-    payload
+    payload,
   );
+
   return response.data;
 };
 
-export const fetchTicketComments = async (ticket_id: string): Promise<TicketCommentResponse[]> => {
-  const response = await api.get<TicketCommentResponse[]>(`/api/v1/ticket/${ticket_id}/comment/`);
+// ==================== COMMENT API FUNCTIONS ====================
+
+export const createTicketComment = async (
+  ticket_id: string,
+  payload: TicketCommentCreateDTO,
+): Promise<TicketCommentResponse> => {
+  const response = await api.post<TicketCommentResponse>(
+    `/api/v1/ticket/${ticket_id}/comment/`,
+    payload,
+  );
+
   return response.data;
 };
 
-// export const createTicketComment = async (ticket_id: string, payload: TicketCommentCreateDTO): Promise<TicketCommentResponse> => {
-//   const response = await api.post<TicketCommentResponse>(`/api/v1/ticket/${ticket_id}/comment/`);
-//   return response.data;
-// };
+export const fetchTicketComments = async (
+  ticket_id: string,
+): Promise<TicketCommentResponse[]> => {
+  const response = await api.get<TicketCommentResponse[]>(
+    `/api/v1/ticket/${ticket_id}/comment/`,
+  );
 
+  return response.data;
+};
+
+export const fetchTicketCommentById = async (
+  ticket_id: string,
+  comment_id: string,
+): Promise<TicketCommentResponse> => {
+  const response = await api.get<TicketCommentResponse>(
+    `/api/v1/ticket/${ticket_id}/comment/${comment_id}`,
+  );
+
+  return response.data;
+};
+
+// ==================== QUERY HOOKS ====================
 
 export const useTicketCommentQuery = (ticket_id: string) => {
   return useQuery({
-    queryKey: ['ticket-comment'],
-    queryFn: () => fetchTicketComments(ticket_id)
-  })
-}
+    queryKey: ["ticket-comments", ticket_id],
+    queryFn: () => fetchTicketComments(ticket_id),
+    enabled: !!ticket_id,
+  });
+};
 
-export const useTicketsQuery = (query: TicketQueryDTO, enabled = true) => {
+export const useTicketCommentDetailQuery = (
+  ticket_id: string,
+  comment_id: string,
+) => {
+  return useQuery({
+    queryKey: ["ticket-comment", ticket_id, comment_id],
+    queryFn: () => fetchTicketCommentById(ticket_id, comment_id),
+    enabled: !!ticket_id && !!comment_id,
+  });
+};
+
+export const useTicketsQuery = (
+  query: TicketQueryDTO,
+  enabled = true,
+) => {
   return useQuery({
     queryKey: ["tickets", query],
     queryFn: () => fetchTickets(query),
@@ -166,13 +248,17 @@ export const useTicketAssignmentsQuery = (ticketId: string) => {
   });
 };
 
+// ==================== MUTATION HOOKS ====================
+
 export const useCreateTicketMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: CreateTicketInput) => createTicket(input),
+
     onSuccess: async () => {
       toast.success("Ticket created");
+
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["tickets"],
@@ -191,8 +277,11 @@ export const useCreateTicketMutation = () => {
         });
       }, 1500);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to create ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to create ticket",
+      );
     },
   });
 };
@@ -202,15 +291,26 @@ export const useDeleteTicketMutation = () => {
 
   return useMutation({
     mutationFn: (id: string) => deleteTicket(id),
+
     onSuccess: async () => {
       toast.success("Ticket deleted");
+
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["tickets"], refetchType: "all" }),
-        queryClient.invalidateQueries({ queryKey: analyticsKeys.all, refetchType: "all" }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
       ]);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to delete ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to delete ticket",
+      );
     },
   });
 };
@@ -220,16 +320,29 @@ export const useAcknowledgeTicketMutation = () => {
 
   return useMutation({
     mutationFn: (id: string) => acknowledgeTicket(id),
+
     onSuccess: async (_, id) => {
       toast.success("Ticket acknowledged");
+
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["ticket", id] }),
-        queryClient.invalidateQueries({ queryKey: ["tickets"], refetchType: "all" }),
-        queryClient.invalidateQueries({ queryKey: analyticsKeys.all, refetchType: "all" }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
       ]);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to acknowledge ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to acknowledge ticket",
+      );
     },
   });
 };
@@ -239,16 +352,29 @@ export const useCompleteTicketMutation = () => {
 
   return useMutation({
     mutationFn: (id: string) => completeTicket(id),
+
     onSuccess: async (_, id) => {
       toast.success("Ticket completed");
+
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["ticket", id] }),
-        queryClient.invalidateQueries({ queryKey: ["tickets"], refetchType: "all" }),
-        queryClient.invalidateQueries({ queryKey: analyticsKeys.all, refetchType: "all" }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
       ]);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to complete ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to complete ticket",
+      );
     },
   });
 };
@@ -257,19 +383,39 @@ export const useForwardTicketMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: ReassignmentDTO }) =>
-      forwardTicket({ id, payload }),
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: ReassignmentDTO;
+    }) => forwardTicket({ id, payload }),
+
     onSuccess: async (_, { id }) => {
       toast.success("Ticket forwarded");
+
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["ticket", id] }),
-        queryClient.invalidateQueries({ queryKey: ["ticket-assignments", id] }),
-        queryClient.invalidateQueries({ queryKey: ["tickets"], refetchType: "all" }),
-        queryClient.invalidateQueries({ queryKey: analyticsKeys.all, refetchType: "all" }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket-assignments", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
       ]);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to forward ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to forward ticket",
+      );
     },
   });
 };
@@ -278,19 +424,65 @@ export const useEscalateTicketMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: ReassignmentDTO }) =>
-      escalateTicket({ id, payload }),
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: ReassignmentDTO;
+    }) => escalateTicket({ id, payload }),
+
     onSuccess: async (_, { id }) => {
       toast.success("Ticket escalated");
+
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["ticket", id] }),
-        queryClient.invalidateQueries({ queryKey: ["ticket-assignments", id] }),
-        queryClient.invalidateQueries({ queryKey: ["tickets"], refetchType: "all" }),
-        queryClient.invalidateQueries({ queryKey: analyticsKeys.all, refetchType: "all" }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["ticket-assignments", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
       ]);
     },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, "Failed to escalate ticket"));
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to escalate ticket",
+      );
     },
   });
 };
+
+// ==================== COMMENT MUTATION HOOKS ====================
+
+export const useCreateTicketCommentMutation = (ticket_id: string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: TicketCommentCreateDTO) =>
+      createTicketComment(ticket_id, payload),
+
+    onSuccess: async () => {
+      toast.success("Comment added");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["ticket-comments", ticket_id],
+      });
+    },
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to add comment",
+      );
+    },
+  });
+};
+
