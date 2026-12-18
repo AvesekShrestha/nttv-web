@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   FolderTree,
   Clock,
-  ArrowLeft,
   AlertCircle,
   Edit3,
   Save,
@@ -12,11 +11,11 @@ import {
   Check,
   ShieldCheck,
 } from "lucide-react";
-import { toast } from "sonner";
 import {
   useCategoryDetailQuery,
   useUpdateCategoryMutation,
 } from "@/api/category.api";
+import { PageHeader } from "@/components/custom/PageHeader";
 import { useAuthStore } from "@/store/auth.store";
 import { copyTextToClipboard } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,7 @@ export function CategoryDetailPage() {
   const navigate = useNavigate();
 
   const currentUser = useAuthStore((state) => state.user);
-  const isAdmin = currentUser?.role === "ADMIN";
+  const isAdmin = currentUser?.role.toLowerCase() === "admin";
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState("");
@@ -91,18 +90,14 @@ export function CategoryDetailPage() {
   const handleCopyId = async () => {
     if (!category?.id) return;
     const ok = await copyTextToClipboard(category.id);
-    if (!ok) {
-      toast.error("Failed to copy Category ID");
-      return;
-    }
+    if (!ok) return;
 
     setCopiedId(true);
-    toast.success("Category ID copied");
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => setCopiedId(false), 1500);
   };
 
-  const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSave = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!id || !name.trim() || !hasChanges) return;
 
@@ -125,7 +120,7 @@ export function CategoryDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-6 lg:p-8 flex items-center justify-center text-muted-foreground">
+      <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 flex items-center justify-center text-muted-foreground">
         <div className="flex items-center gap-2 text-[13px] font-mono">
           <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           Loading category...
@@ -136,7 +131,7 @@ export function CategoryDetailPage() {
 
   if (isError || !category) {
     return (
-      <div className="min-h-screen bg-background p-6 lg:p-8 flex flex-col items-center justify-center space-y-3 text-center">
+      <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center space-y-3 text-center">
         <AlertCircle className="w-8 h-8 text-destructive" />
         <h2 className="text-base font-semibold text-foreground">
           Category Not Found
@@ -157,34 +152,13 @@ export function CategoryDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
-      {/* Full-Width Top Bar */}
-      <div className="w-full flex items-center justify-between pb-4 border-b border-border">
-        <div className="flex items-center gap-3.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate(-1)}
-            aria-label="Go back"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg border border-border transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-lg font-semibold tracking-tight">
-                {category.name}
-              </h1>
-              <StatusBadge active={category.is_active} />
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Category configuration &amp; ticket routing metadata
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 text-foreground transition-colors">
+      <PageHeader
+        title={category.name}
+        badge={<StatusBadge active={category.is_active} />}
+        subtitle="Category configuration & ticket routing metadata"
+        showBack
+      />
 
       {/* Main Content */}
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
