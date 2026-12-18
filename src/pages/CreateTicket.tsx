@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useMemo, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   UploadCloud,
@@ -10,23 +10,9 @@ import {
   Send,
   Check,
   MapPin,
-  LocateFixed,
 } from "lucide-react";
 
-import L from "leaflet";
-import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
-
-import "leaflet/dist/leaflet.css";
-
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
+import LocationPicker from "@/components/custom/LocationPicker";
 
 import { Button } from "@/components/ui/button";
 import { useCreateTicketMutation } from "@/api/ticket.api";
@@ -36,29 +22,6 @@ import type {
   TicketPriority,
   TicketLocationDTO,
 } from "@/types/ticket.type";
-
-// ==================== LEAFLET CONFIG ====================
-
-// Required with Vite/Webpack so the default marker icon resolves correctly.
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })
-  ._getIconUrl;
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
-// Tailwind's preflight sets `img { max-width: 100% }` which breaks
-// Leaflet tiles and marker images. This restores Leaflet's expectations.
-const LEAFLET_TAILWIND_FIX = `
-  .leaflet-container .leaflet-tile,
-  .leaflet-container .leaflet-marker-icon,
-  .leaflet-container .leaflet-marker-shadow {
-    max-width: none !important;
-    max-height: none !important;
-  }
-`;
 
 // ==================== TYPES ====================
 
@@ -87,18 +50,10 @@ interface FormErrors {
   file?: string;
 }
 
-interface LocationPickerProps {
-  onLocationSelect: (location: TicketLocationDTO) => void;
-  location: TicketLocationDTO | null;
-}
 
 // ==================== CONSTANTS ====================
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-
-// Fallback map center (Kathmandu) used until geolocation resolves.
-// This does not automatically select a ticket location.
-const DEFAULT_MAP_CENTER: [number, number] = [27.7172, 85.324];
 
 const PRIORITIES: PriorityOption[] = [
   {
@@ -136,96 +91,6 @@ const STEPS = [
   { id: 2, title: "Ticket Details", subtitle: "Subject & description" },
   { id: 3, title: "Review & Submit", subtitle: "Final confirmation" },
 ];
-
-// ==================== MAP COMPONENT ====================
-
-function LocationPicker({
-  onLocationSelect,
-  location,
-}: LocationPickerProps) {
-  const map = useMap();
-  const requestedRef = useRef(false);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-
-  useMapEvents({
-    click(event) {
-      onLocationSelect({
-        latitude: event.latlng.lat,
-        longitude: event.latlng.lng,
-      });
-    },
-  });
-
-  const locateUser = () => {
-    if (!("geolocation" in navigator)) {
-      console.warn("Geolocation is not supported by this browser.");
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-
-        onLocationSelect({ latitude, longitude });
-        map.setView([latitude, longitude], 16);
-      },
-      (error) => {
-        console.warn("Geolocation failed:", error.message);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    );
-  };
-
-  // Auto-detect the current location once, only if none is selected yet.
-  useEffect(() => {
-    if (location || requestedRef.current) return;
-
-    requestedRef.current = true;
-    locateUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Prevent clicks on the button from also placing a marker on the map.
-  useEffect(() => {
-    if (buttonRef.current) {
-      L.DomEvent.disableClickPropagation(buttonRef.current);
-    }
-  }, []);
-
-  const handleMarkerDrag = (event: L.DragEndEvent) => {
-    const marker = event.target as L.Marker;
-    const position = marker.getLatLng();
-
-    onLocationSelect({
-      latitude: position.lat,
-      longitude: position.lng,
-    });
-  };
-
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={locateUser}
-        className="absolute top-2 right-2 z-[1000] flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow border border-slate-200 dark:border-slate-700 cursor-pointer"
-      >
-        <LocateFixed className="w-3.5 h-3.5" />
-        Use my location
-      </button>
-
-      {location && (
-        <Marker
-          position={[location.latitude, location.longitude]}
-          draggable
-          eventHandlers={{
-            dragend: handleMarkerDrag,
-          }}
-        />
-      )}
-    </>
-  );
-}
 
 // ==================== MAIN COMPONENT ====================
 
@@ -340,13 +205,6 @@ export function CreateTicketPage() {
     }));
   };
 
-  const handleLocationSelect = (selectedLocation: TicketLocationDTO) => {
-    setLocation(selectedLocation);
-  };
-
-  const handleRemoveLocation = () => {
-    setLocation(null);
-  };
 
   // ==================== VALIDATION ====================
 
@@ -442,7 +300,6 @@ export function CreateTicketPage() {
 
   return (
     <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
-      <style>{LEAFLET_TAILWIND_FIX}</style>
 
       {/* HEADER */}
 
@@ -765,58 +622,36 @@ export function CreateTicketPage() {
                             </label>
 
                             <p className="text-[11px] text-slate-400 mt-0.5">
-                              Your current location is detected automatically. Click the map or drag the marker to adjust.
+                              Choose the issue location by clicking the map, dragging the pin, or using your current location.
                             </p>
                           </div>
-
-                          {location && (
-                            <button
-                              type="button"
-                              onClick={handleRemoveLocation}
-                              className="text-[11px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer shrink-0"
-                            >
-                              <X className="w-3 h-3" />
-                              Remove
-                            </button>
-                          )}
                         </div>
 
-                        {/* MAP */}
+                        {/* EXISTING LOCATION PICKER */}
 
-                        <div className="relative w-full h-[230px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 z-0">
-
-                          <MapContainer
-                            center={
-                              location
-                                ? [
-                                  location.latitude,
-                                  location.longitude,
-                                ]
-                                : DEFAULT_MAP_CENTER
-                            }
-                            zoom={13}
-                            scrollWheelZoom
-                            className="w-full h-full"
-                          >
-                            <TileLayer
-                              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                            />
-
-                            <LocationPicker
-                              location={location}
-                              onLocationSelect={handleLocationSelect}
-                            />
-                          </MapContainer>
-
-                          {!location && (
-                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] pointer-events-none">
-                              <span className="bg-white/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-300 text-[10px] px-3 py-1.5 rounded-full shadow-md whitespace-nowrap">
-                                Click anywhere to place a marker
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                        <LocationPicker
+                          value={
+                            location
+                              ? {
+                                  lat: location.latitude,
+                                  lng: location.longitude,
+                                }
+                              : null
+                          }
+                          onChange={(position) =>
+                            setLocation(
+                              position
+                                ? {
+                                    latitude: position.lat,
+                                    longitude: position.lng,
+                                  }
+                                : null,
+                            )
+                          }
+                          height="230px"
+                          zoom={13}
+                          autoLocate
+                        />
 
                         {/* SELECTED COORDINATES */}
 
@@ -845,7 +680,7 @@ export function CreateTicketPage() {
                               </div>
                             </div>
 
-                            <LocateFixed className="w-4 h-4 text-blue-500 shrink-0" />
+                            <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
                           </div>
                         ) : (
                           <p className="text-[11px] text-slate-400">
