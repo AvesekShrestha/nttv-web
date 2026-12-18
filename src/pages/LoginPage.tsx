@@ -152,16 +152,6 @@ export function LoginPage() {
         </button>
       </form>
 
-      <div className="text-center text-xs">
-        <Link
-          to="/verify-otp"
-          state={{ email: email.trim() }}
-          className="font-semibold text-primary hover:underline"
-        >
-          Verify your email or resend a code
-        </Link>
-      </div>
-
       <div className="border-t border-border pt-6 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
