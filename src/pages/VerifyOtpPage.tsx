@@ -153,21 +153,24 @@ export function VerifyOtpPage() {
   const [verified, setVerified] = useState(false);
 
   const [secondsLeft, setSecondsLeft] = useState(
-    () => getInitialOtpState(
-      typeof initialEmail === "string" ? initialEmail : "",
-    ).secondsLeft,
+    () =>
+      getInitialOtpState(
+        typeof initialEmail === "string" ? initialEmail : "",
+      ).secondsLeft,
   );
 
   const [resendCooldown, setResendCooldown] = useState(
-    () => getInitialOtpState(
-      typeof initialEmail === "string" ? initialEmail : "",
-    ).resendCooldown,
+    () =>
+      getInitialOtpState(
+        typeof initialEmail === "string" ? initialEmail : "",
+      ).resendCooldown,
   );
 
   const [attemptsUsed, setAttemptsUsed] = useState(
-    () => getInitialOtpState(
-      typeof initialEmail === "string" ? initialEmail : "",
-    ).attemptsUsed,
+    () =>
+      getInitialOtpState(
+        typeof initialEmail === "string" ? initialEmail : "",
+      ).attemptsUsed,
   );
 
   const busy = pending !== null;
@@ -320,27 +323,22 @@ export function VerifyOtpPage() {
     }
 
     const storageKey = getStorageKey(normalizedEmail);
-
     const session = localstorageUtil.get<OtpSession>(storageKey);
 
-    if (!session) {
-      setError("Your verification session has expired. Request a new code.");
-      setErrorReason("expired");
-      return;
-    }
+    if (session) {
+      if (session.expiresAt <= Date.now()) {
+        setSecondsLeft(0);
+        setError("Your verification code has expired. Request a new code.");
+        setErrorReason("expired");
+        return;
+      }
 
-    if (session.expiresAt <= Date.now()) {
-      setSecondsLeft(0);
-      setError("Your verification code has expired. Request a new code.");
-      setErrorReason("expired");
-      return;
-    }
-
-    if (session.attempts >= OTP_MAX_ATTEMPTS) {
-      setAttemptsUsed(session.attempts);
-      setError("Too many incorrect attempts. Request a new code.");
-      setErrorReason("locked");
-      return;
+      if (session.attempts >= OTP_MAX_ATTEMPTS) {
+        setAttemptsUsed(session.attempts);
+        setError("Too many incorrect attempts. Request a new code.");
+        setErrorReason("locked");
+        return;
+      }
     }
 
     setPending("verify");
@@ -459,10 +457,11 @@ export function VerifyOtpPage() {
 
           {secondsLeft > 0 && !verified && (
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-medium ${secondsLeft <= 60
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-medium ${
+                secondsLeft <= 60
                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
                   : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                }`}
+              }`}
             >
               <Clock className="w-3.5 h-3.5" />
               {formatSeconds(secondsLeft)}
@@ -586,10 +585,11 @@ export function VerifyOtpPage() {
                       }
                       onPaste={handlePaste}
                       aria-label={`Digit ${index + 1}`}
-                      className={`h-12 w-full rounded-xl border text-center font-mono text-lg font-semibold outline-none transition-all disabled:opacity-50 ${error
+                      className={`h-12 w-full rounded-xl border text-center font-mono text-lg font-semibold outline-none transition-all disabled:opacity-50 ${
+                        error
                           ? "border-rose-300 bg-rose-50/40 text-rose-700 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 dark:border-rose-500/40 dark:bg-rose-950/20 dark:text-rose-300"
                           : "border-slate-200 bg-slate-50/70 text-slate-900 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                        }`}
+                      }`}
                     />
                   ))}
                 </div>
@@ -623,7 +623,6 @@ export function VerifyOtpPage() {
                 disabled={
                   busy ||
                   isLocked ||
-                  secondsLeft <= 0 ||
                   code.length !== OTP_LENGTH
                 }
                 className="w-full rounded-xl bg-[#003b7a] hover:bg-[#002d5c] dark:bg-blue-600 dark:hover:bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-50 transition-all cursor-pointer"
@@ -638,14 +637,16 @@ export function VerifyOtpPage() {
                 type="button"
                 disabled={busy || resendCooldown > 0}
                 onClick={handleResend}
-                className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-all cursor-pointer disabled:opacity-60 ${isExpired || isLocked
+                className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-all cursor-pointer disabled:opacity-60 ${
+                  isExpired || isLocked
                     ? "border-blue-300 bg-blue-50/70 text-blue-700 hover:bg-blue-100/80 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
                     : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                  }`}
+                }`}
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${pending === "resend" ? "animate-spin" : ""
-                    }`}
+                  className={`w-3.5 h-3.5 ${
+                    pending === "resend" ? "animate-spin" : ""
+                  }`}
                 />
 
                 {pending === "resend"
