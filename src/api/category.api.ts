@@ -116,15 +116,12 @@ export const useUpdateCategoryMutation = () => {
       return response.data;
     },
 
-    onSuccess: (_, variables) => {
+    onSuccess: (updatedCategory, variables) => {
       toast.success("Category updated");
 
+      queryClient.setQueryData(["category", variables.id], updatedCategory);
       queryClient.invalidateQueries({
         queryKey: ["categories"],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["category", variables.id],
       });
     },
 
@@ -148,9 +145,12 @@ export const useDeleteCategoryMutation = () => {
       return response.data;
     },
 
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       toast.success("Category deleted");
 
+      queryClient.removeQueries({
+        queryKey: ["category", id],
+      });
       queryClient.invalidateQueries({
         queryKey: ["categories"],
       });

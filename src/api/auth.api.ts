@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
 import { api, refreshClient } from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/apiError";
 
 import type {
   RegisterCredentials,
@@ -10,6 +11,8 @@ import type {
   AuthResponse,
   OTPResendDTO,
   OTPVerifyDTO,
+  ForgotPasswordDTO,
+  ResetPasswordDTO,
   AuthUser,
 } from "@/types/auth.type";
 
@@ -74,6 +77,19 @@ export const verifyOtp = async (
   return data;
 };
 
+export const forgotPassword = async (
+  payload: ForgotPasswordDTO,
+): Promise<void> => {
+  await api.post("/api/v1/auth/forgot-password", payload);
+};
+
+// TODO: Confirm exact path & body fields against your FastAPI /docs
+export const resetPassword = async (
+  payload: ResetPasswordDTO,
+): Promise<void> => {
+  await api.post("/api/v1/auth/reset-password", payload);
+};
+
 // ==================== MUTATION HOOKS ====================
 
 export const useLoginMutation = () => {
@@ -92,7 +108,7 @@ export const useLoginMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(err.response?.data?.message ?? "Failed to login");
+      toast.error(getApiErrorMessage(err, "Failed to login"));
     },
   });
 };
@@ -106,7 +122,7 @@ export const useRegisterMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(err.response?.data?.message ?? "Failed to register");
+      toast.error(getApiErrorMessage(err, "Failed to register"));
     },
   });
 };
@@ -123,7 +139,7 @@ export const useLogoutMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(err.response?.data?.message ?? "Failed to logout");
+      toast.error(getApiErrorMessage(err, "Failed to logout"));
     },
   });
 };
@@ -137,7 +153,7 @@ export const useResendOtpMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(err.response?.data?.message ?? "Failed to resend OTP");
+      toast.error(getApiErrorMessage(err, "Failed to resend OTP"));
     },
   });
 };
@@ -151,8 +167,39 @@ export const useVerifyOtpMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(err.response?.data?.message ?? "Failed to verify OTP");
+      toast.error(getApiErrorMessage(err, "Failed to verify OTP"));
     },
   });
 };
 
+export const useForgotPasswordMutation = () => {
+  return useMutation({
+    mutationFn: forgotPassword,
+
+    onSuccess: () => {
+      toast.success(
+        "If an account exists for that email, we've sent a verification code.",
+      );
+    },
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        getApiErrorMessage(err, "Failed to request password reset"),
+      );
+    },
+  });
+};
+
+export const useResetPasswordMutation = () => {
+  return useMutation({
+    mutationFn: resetPassword,
+
+    onSuccess: () => {
+      toast.success("Password updated. You can now sign in.");
+    },
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(getApiErrorMessage(err, "Failed to reset password"));
+    },
+  });
+};
