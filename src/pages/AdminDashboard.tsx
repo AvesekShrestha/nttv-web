@@ -11,7 +11,9 @@ import {
   useLeaderboardQuery,
   useTicketDistributionQuery,
   useTicketSummaryQuery,
+  useTicketsLocation,
 } from '@/api/analytics.api';
+
 import { useUsersByIdsQuery } from '@/api/user.api';
 import { useCategoriesQuery } from '@/api/category.api';
 
@@ -27,6 +29,8 @@ import AnalyticsPieChart from '@/components/custom/PieChart';
 import MultiAgentTimeVsScoreChart, {
   type AgentScoreSeries,
 } from '@/components/custom/LeaderboardChart';
+
+import TicketHeatmap from '@/components/custom/Heatmap';
 
 const SUMMARY_QUERY: TicketAnalyticsQueryDTO = {};
 const LEADERBOARD_QUERY: LeaderboardQueryDTO = {};
@@ -50,11 +54,15 @@ const AdminDashboard = () => {
   const [distributionBy, setDistributionBy] =
     useState<TicketDistributionGroupBy>('status');
 
+  // ==================== SUMMARY ====================
+
   const {
     data: summary,
     isLoading: summaryLoading,
     isError: summaryError,
   } = useTicketSummaryQuery(SUMMARY_QUERY);
+
+  // ==================== DISTRIBUTION ====================
 
   const {
     data: distribution,
@@ -64,11 +72,15 @@ const AdminDashboard = () => {
     group_by: distributionBy,
   });
 
+  // ==================== LEADERBOARD ====================
+
   const {
     data: leaderboard,
     isLoading: leaderboardLoading,
     isError: leaderboardError,
   } = useLeaderboardQuery(LEADERBOARD_QUERY);
+
+  // ==================== AGENT SCORES ====================
 
   const {
     data: agentScores,
@@ -76,34 +88,58 @@ const AdminDashboard = () => {
     isError: agentScoresError,
   } = useAllAgentScoresQuery(AGENT_SCORES_QUERY);
 
+  // ==================== TICKET LOCATIONS ====================
+
+  const {
+    data: ticketsLocation,
+    isLoading: ticketsLocationIsLoading,
+    isError: ticketsLocationIsError,
+  } = useTicketsLocation();
+
+  // ==================== CATEGORIES ====================
+
   const { data: categoriesResponse } = useCategoriesQuery({
     limit: 100,
   });
 
+  // ==================== AGENT USER IDS ====================
+
   const agentIds = useMemo(() => {
     const ids = new Set<string>();
+
     for (const entry of leaderboard ?? []) {
       if (entry.agent_id) ids.add(entry.agent_id);
     }
+
     for (const agent of agentScores ?? []) {
       if (agent.agent_id) ids.add(agent.agent_id);
     }
+
     return Array.from(ids);
   }, [leaderboard, agentScores]);
 
-  const { userNameMap, isLoading: userNamesLoading } =
-    useUsersByIdsQuery(agentIds);
+  const {
+    userNameMap,
+    isLoading: userNamesLoading,
+  } = useUsersByIdsQuery(agentIds);
+
+  // ==================== CATEGORY NAME MAP ====================
 
   const categoryNameMap = useMemo(() => {
     const map = new Map<string, string>();
+
     for (const category of categoriesResponse?.items ?? []) {
       map.set(category.id, category.name);
     }
+
     return map;
   }, [categoriesResponse]);
 
+  // ==================== DISTRIBUTION ITEMS ====================
+
   const distributionItems = useMemo(() => {
     const items = distribution?.items ?? [];
+
     if (distributionBy !== 'category') return items;
 
     return items.map((item) => ({
@@ -111,6 +147,8 @@ const AdminDashboard = () => {
       name: categoryNameMap.get(item.name) ?? item.name,
     }));
   }, [distribution, distributionBy, categoryNameMap]);
+
+  // ==================== AGENT SCORE SERIES ====================
 
   const seriesList: AgentScoreSeries[] = useMemo(() => {
     if (!agentScores?.length) return [];
@@ -133,6 +171,7 @@ const AdminDashboard = () => {
         { ts: originTs, score: 0 },
         ...sortedEntries.map((entry) => {
           cumulativeScore += entry.points;
+
           return {
             ts: entry.ts,
             score: cumulativeScore,
@@ -154,6 +193,8 @@ const AdminDashboard = () => {
       ];
     });
   }, [agentScores, userNameMap, userNamesLoading]);
+
+  // ==================== RENDER ====================
 
   return (
     <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
@@ -196,7 +237,8 @@ const AdminDashboard = () => {
         />
       </div>
 
-      {/* Ticket Distribution */}
+      {/* ==================== TICKET DISTRIBUTION ==================== */}
+
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-foreground">
@@ -233,11 +275,60 @@ const AdminDashboard = () => {
         )}
       </section>
 
-      {/* Agent Leaderboard */}
-      <section className="rounded-2xl border border-border bg-card text-card-foreground backdrop-blur-md p-5 shadow-sm transition-colors">
+      {/* ==================== TICKET LOCATION HEATMAP ==================== */}
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Ticket Location Heatmap
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Geographic distribution of reported tickets across locations.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 shadow-sm">
+          {ticketsLocationIsLoading ? (
+            <div className="h-112.5 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+          ) : ticketsLocationIsError ? (
+            <div className="h-80 flex items-center justify-center text-sm text-red-600 dark:text-red-400">
+              Failed to load ticket locations.
+            </div>
+          ) : !ticketsLocation?.points?.length ? (
+            <div className="h-80 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+              <Ticket className="h-8 w-8 opacity-50" />
+              <p className="text-sm">
+                No ticket location data available.
+              </p>
+            </div>
+          ) : (
+            <TicketHeatmap data={ticketsLocation} height="450px" />
+          )}
+
+          {!ticketsLocationIsLoading &&
+            !ticketsLocationIsError &&
+            !!ticketsLocation?.points?.length && (
+              <div className="mt-3 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  {formatNumber(ticketsLocation.points.length)} ticket locations
+                </span>
+
+                <span>
+                  Higher intensity indicates more reported tickets
+                </span>
+              </div>
+            )}
+        </div>
+      </section>
+
+      {/* ==================== AGENT LEADERBOARD ==================== */}
+
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 backdrop-blur-md p-5 shadow-sm dark:shadow-xl transition-colors">
         <div className="mb-4 flex items-center gap-2.5">
-          <Trophy className="h-5 w-5 text-warning" />
-          <h2 className="text-lg font-semibold text-foreground">
+          <Trophy className="h-5 w-5 text-amber-500" />
+
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
             Agent Leaderboard
           </h2>
         </div>
@@ -302,7 +393,9 @@ const AdminDashboard = () => {
 
                       <td className="px-4 py-3.5 font-medium text-foreground">
                         {userNameMap.get(agent.agent_id) ??
-                          (userNamesLoading ? 'Loading...' : agent.agent_id)}
+                          (userNamesLoading
+                            ? 'Loading...'
+                            : agent.agent_id)}
                       </td>
 
                       <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-foreground">
@@ -316,7 +409,8 @@ const AdminDashboard = () => {
         )}
       </section>
 
-      {/* Agent Score Over Time */}
+      {/* ==================== AGENT SCORE OVER TIME ==================== */}
+
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-foreground">
           Agent Score Over Time
@@ -343,3 +437,4 @@ const AdminDashboard = () => {
 };
 
 export default AdminDashboard;
+

@@ -8,6 +8,7 @@ export const localstorageUtil = {
       return JSON.parse(value) as T;
     } catch (error) {
       console.error(`Failed to retrieve "${key}" from localStorage:`, error);
+
       return null;
     }
   },
