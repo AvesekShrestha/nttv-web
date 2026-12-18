@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   FolderTree,
@@ -18,7 +18,33 @@ import {
   useUpdateCategoryMutation,
 } from "@/api/category.api";
 import { useAuthStore } from "@/store/auth.store";
+import { copyTextToClipboard } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+
+function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${
+        active
+          ? "bg-success/10 text-success ring-1 ring-success/20"
+          : "bg-muted text-muted-foreground ring-1 ring-border"
+      }`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${
+          active ? "bg-success" : "bg-muted-foreground/60"
+        }`}
+      />
+      {active ? "Active" : "Inactive"}
+    </span>
+  );
+}
+
+const formatTimestamp = (value?: string | null) => {
+  if (!value) return "N/A";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "N/A" : d.toLocaleString();
+};
 
 export function CategoryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -32,10 +58,27 @@ export function CategoryDetailPage() {
   const [description, setDescription] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [copiedId, setCopiedId] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
-  const { data: category, isLoading, isError } = useCategoryDetailQuery(id || "");
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const {
+    data: category,
+    isLoading,
+    isError,
+  } = useCategoryDetailQuery(id ?? "");
 
   const updateCategoryMutation = useUpdateCategoryMutation();
+
+  const hasChanges = category
+    ? name.trim() !== category.name ||
+      (description.trim() || null) !== (category.description || null) ||
+      isActive !== category.is_active
+    : false;
 
   const handleStartEditing = () => {
     if (!category) return;
@@ -47,15 +90,21 @@ export function CategoryDetailPage() {
 
   const handleCopyId = async () => {
     if (!category?.id) return;
-    await navigator.clipboard.writeText(category.id);
+    const ok = await copyTextToClipboard(category.id);
+    if (!ok) {
+      toast.error("Failed to copy Category ID");
+      return;
+    }
+
     setCopiedId(true);
     toast.success("Category ID copied");
-    setTimeout(() => setCopiedId(false), 1500);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedId(false), 1500);
   };
 
   const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!id || !name.trim()) return;
+    if (!id || !name.trim() || !hasChanges) return;
 
     updateCategoryMutation.mutate(
       {
@@ -76,9 +125,9 @@ export function CategoryDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 flex items-center justify-center text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen bg-background p-6 lg:p-8 flex items-center justify-center text-muted-foreground">
         <div className="flex items-center gap-2 text-[13px] font-mono">
-          <div className="w-3.5 h-3.5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           Loading category...
         </div>
       </div>
@@ -87,18 +136,19 @@ export function CategoryDetailPage() {
 
   if (isError || !category) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 flex flex-col items-center justify-center space-y-3 text-center">
-        <AlertCircle className="w-8 h-8 text-rose-500 dark:text-rose-400" />
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen bg-background p-6 lg:p-8 flex flex-col items-center justify-center space-y-3 text-center">
+        <AlertCircle className="w-8 h-8 text-destructive" />
+        <h2 className="text-base font-semibold text-foreground">
           Category Not Found
         </h2>
-        <p className="text-[13px] text-slate-500 dark:text-slate-400">
+        <p className="text-[13px] text-muted-foreground">
           The requested category profile could not be loaded.
         </p>
         <Button
           type="button"
           onClick={() => navigate(-1)}
-          className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-medium text-[13px] h-8 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+          variant="secondary"
+          className="font-medium text-[13px] h-8 px-3.5 rounded-lg border border-border"
         >
           Go Back
         </Button>
@@ -107,9 +157,9 @@ export function CategoryDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/80 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
       {/* Full-Width Top Bar */}
-      <div className="w-full flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
+      <div className="w-full flex items-center justify-between pb-4 border-b border-border">
         <div className="flex items-center gap-3.5">
           <Button
             type="button"
@@ -117,7 +167,7 @@ export function CategoryDetailPage() {
             size="icon"
             onClick={() => navigate(-1)}
             aria-label="Go back"
-            className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer transition-colors"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg border border-border transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
@@ -127,20 +177,9 @@ export function CategoryDetailPage() {
               <h1 className="text-lg font-semibold tracking-tight">
                 {category.name}
               </h1>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${category.is_active
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                    : "bg-slate-500/10 text-slate-600 dark:text-slate-400 ring-1 ring-slate-500/20"
-                  }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${category.is_active ? "bg-emerald-500" : "bg-slate-400"
-                    }`}
-                />
-                {category.is_active ? "Active" : "Inactive"}
-              </span>
+              <StatusBadge active={category.is_active} />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Category configuration &amp; ticket routing metadata
             </p>
           </div>
@@ -152,19 +191,19 @@ export function CategoryDetailPage() {
         {/* Left 2/3: Primary Details & Edit Form */}
         <form
           onSubmit={handleSave}
-          className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80"
+          className="lg:col-span-2 bg-card text-card-foreground border border-border rounded-xl shadow-xs divide-y divide-border"
         >
           {/* Card Header with Edit Action */}
           <div className="px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 ring-1 ring-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <div className="w-9 h-9 rounded-lg bg-primary/10 ring-1 ring-primary/20 flex items-center justify-center text-primary">
                 <FolderTree className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                <h2 className="text-[13px] font-semibold text-foreground">
                   Category Details
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Name, description, and active status
                 </p>
               </div>
@@ -176,7 +215,7 @@ export function CategoryDetailPage() {
                   <Button
                     type="button"
                     onClick={handleStartEditing}
-                    className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-8 px-3 rounded-lg shadow-xs transition-colors cursor-pointer"
+                    className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-8 px-3 rounded-lg shadow-xs transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Edit Category
@@ -187,15 +226,20 @@ export function CategoryDetailPage() {
                       type="button"
                       variant="ghost"
                       onClick={() => setIsEditing(false)}
-                      className="h-8 px-2.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+                      disabled={updateCategoryMutation.isPending}
+                      className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
                     >
                       <X className="w-3.5 h-3.5 mr-1" />
                       Cancel
                     </Button>
                     <Button
                       type="submit"
-                      disabled={updateCategoryMutation.isPending}
-                      className="h-8 px-3 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs cursor-pointer"
+                      disabled={
+                        updateCategoryMutation.isPending ||
+                        !name.trim() ||
+                        !hasChanges
+                      }
+                      className="h-8 px-3 text-xs bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-xs"
                     >
                       <Save className="w-3.5 h-3.5 mr-1" />
                       {updateCategoryMutation.isPending ? "Saving..." : "Save"}
@@ -210,19 +254,23 @@ export function CategoryDetailPage() {
           <div className="p-6 space-y-5">
             {/* Name */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label
+                htmlFor="category-name"
+                className="text-xs font-medium text-muted-foreground"
+              >
                 Category Name
               </label>
               {isEditing ? (
                 <input
+                  id="category-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-[13px] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
+                  className="w-full bg-background border border-input rounded-lg px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring font-medium"
                   required
                 />
               ) : (
-                <p className="text-[14px] font-medium text-slate-900 dark:text-slate-100">
+                <p className="text-[14px] font-medium text-foreground">
                   {category.name}
                 </p>
               )}
@@ -230,31 +278,35 @@ export function CategoryDetailPage() {
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label
+                htmlFor="category-description"
+                className="text-xs font-medium text-muted-foreground"
+              >
                 Description
               </label>
               {isEditing ? (
                 <textarea
+                  id="category-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={4}
                   placeholder="Describe what tickets belong under this category..."
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-[13px] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none leading-relaxed"
+                  className="w-full bg-background border border-input rounded-lg px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring resize-none leading-relaxed"
                 />
               ) : (
-                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[13px] text-muted-foreground leading-relaxed">
                   {category.description || "No description provided."}
                 </p>
               )}
             </div>
 
             {/* Active / Inactive Selector */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                <p className="text-[13px] font-medium text-foreground">
                   Category Status
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {(isEditing ? isActive : category.is_active)
                     ? "Users can select this category when creating tickets"
                     : "Hidden from new ticket creation forms"}
@@ -265,59 +317,54 @@ export function CategoryDetailPage() {
                 <div
                   role="group"
                   aria-label="Category status"
-                  className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950 p-1 w-fit shrink-0"
+                  className="inline-flex rounded-lg border border-border bg-muted p-1 w-fit shrink-0"
                 >
                   <button
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setIsActive(true)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${isActive
-                        ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                      isActive
+                        ? "bg-card text-success shadow-xs ring-1 ring-border"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-slate-400/60"
-                        }`}
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isActive ? "bg-success" : "bg-muted-foreground/60"
+                      }`}
                     />
                     Active
                   </button>
                   <button
                     type="button"
+                    aria-pressed={!isActive}
                     onClick={() => setIsActive(false)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${!isActive
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                      !isActive
+                        ? "bg-card text-foreground shadow-xs ring-1 ring-border"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${!isActive ? "bg-slate-500 dark:bg-slate-300" : "bg-slate-400/60"
-                        }`}
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        !isActive ? "bg-foreground" : "bg-muted-foreground/60"
+                      }`}
                     />
                     Inactive
                   </button>
                 </div>
               ) : (
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md w-fit ${category.is_active
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                    }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${category.is_active ? "bg-emerald-500" : "bg-slate-400"
-                      }`}
-                  />
-                  {category.is_active ? "Active" : "Inactive"}
-                </span>
+                <StatusBadge active={category.is_active} />
               )}
             </div>
           </div>
         </form>
 
         {/* Right 1/3: Informative Metadata Card */}
-        <aside className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
+        <aside className="bg-card text-card-foreground border border-border rounded-xl shadow-xs divide-y divide-border">
           <div className="px-5 py-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Record Information
             </h3>
           </div>
@@ -325,21 +372,22 @@ export function CategoryDetailPage() {
           <div className="p-5 space-y-4">
             {/* Category ID */}
             <div className="space-y-1.5">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-muted-foreground">
                 Category ID
               </span>
-              <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded-lg px-3 py-2">
-                <code className="text-xs font-mono text-slate-800 dark:text-slate-200 truncate">
+              <div className="flex items-center justify-between gap-2 bg-muted/50 border border-border rounded-lg px-3 py-2">
+                <code className="text-xs font-mono text-foreground truncate">
                   {category.id}
                 </code>
                 <button
                   type="button"
                   onClick={handleCopyId}
                   title="Copy ID"
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 shrink-0 cursor-pointer transition-colors"
+                  aria-label="Copy category ID"
+                  className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"
                 >
                   {copiedId ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <Check className="w-3.5 h-3.5 text-success" />
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
@@ -349,12 +397,12 @@ export function CategoryDetailPage() {
 
             {/* State Summary */}
             <div className="flex items-start gap-2.5 pt-1">
-              <ShieldCheck className="w-4 h-4 text-indigo-500 mt-0.5 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-primary mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <p className="text-xs font-medium text-foreground">
                   Current Status
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {category.is_active
                     ? "Active — visible for new tickets"
                     : "Inactive — hidden from new tickets"}
@@ -364,30 +412,26 @@ export function CategoryDetailPage() {
 
             {/* Created */}
             <div className="flex items-start gap-2.5 pt-1">
-              <Clock className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+              <Clock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <p className="text-xs font-medium text-foreground">
                   Created At
                 </p>
-                <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                  {category.created_at
-                    ? new Date(category.created_at).toLocaleString()
-                    : "N/A"}
+                <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                  {formatTimestamp(category.created_at)}
                 </p>
               </div>
             </div>
 
             {/* Updated */}
             <div className="flex items-start gap-2.5 pt-1">
-              <Clock className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+              <Clock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <p className="text-xs font-medium text-foreground">
                   Last Modified
                 </p>
-                <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                  {category.updated_at
-                    ? new Date(category.updated_at).toLocaleString()
-                    : "N/A"}
+                <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                  {formatTimestamp(category.updated_at)}
                 </p>
               </div>
             </div>
@@ -399,4 +443,3 @@ export function CategoryDetailPage() {
 }
 
 export default CategoryDetailPage;
-

@@ -8,6 +8,7 @@ import { Tag, CheckCircle2, AlertCircle, PlusCircle } from "lucide-react";
 import type { Column } from "@/types/table.type";
 import type { CategoryResponseDTO, CategoryQueryDTO } from "@/types/category.type";
 import { useCategoriesQuery } from "@/api/category.api";
+import { formatDate } from "@/lib/date.formater";
 import { Button } from "@/components/ui/button";
 
 export function CategoryPage() {
@@ -25,12 +26,12 @@ export function CategoryPage() {
     search: searchQuery || undefined,
   };
 
-  const { data: response, isLoading } = useCategoriesQuery(queryParams);
+  const { data: response, isLoading, isError } = useCategoriesQuery(queryParams);
 
-  const categories = response?.items || [];
-  const totalCount = response?.total || 0;
+  const categories = response?.items ?? [];
+  const totalCount = response?.total ?? 0;
 
-  // Calculate summary metrics dynamically
+  // Accurate when total <= limit (single page); reflects only the current page once total > limit
   const activeCount = categories.filter((c) => c.is_active).length;
   const inactiveCount = categories.filter((c) => !c.is_active).length;
 
@@ -50,7 +51,7 @@ export function CategoryPage() {
     },
   ];
 
-  // Client-side filtering for status if backend query doesn't handle status filtering directly
+  // Client-side filtering for status (fetchCategories currently sends only page, limit, search)
   const filteredCategories = categories.filter((cat) => {
     if (statusFilter === "true") return cat.is_active === true;
     if (statusFilter === "false") return cat.is_active === false;
@@ -67,30 +68,30 @@ export function CategoryPage() {
     {
       header: "Category ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono font-medium text-foreground",
     },
     {
       header: "Category Name",
       accessorKey: "name",
-      className: "font-medium text-slate-800 dark:text-slate-200",
+      className: "font-medium text-foreground",
     },
     {
       header: "Description",
       accessorKey: "description",
-      className: "text-slate-600 dark:text-slate-400 max-w-xs truncate",
+      className: "text-muted-foreground max-w-xs truncate",
     },
     {
       header: "Status",
       cell: (category) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${category.is_active
-            ? "text-emerald-600 dark:text-emerald-400"
-            : "text-slate-500 dark:text-slate-400"
-            }`}
+          className={`inline-flex items-center gap-2 text-xs font-medium ${
+            category.is_active ? "text-success" : "text-muted-foreground"
+          }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${category.is_active ? "bg-emerald-500" : "bg-slate-400"
-              }`}
+            className={`w-2 h-2 rounded-full ${
+              category.is_active ? "bg-success" : "bg-muted-foreground/60"
+            }`}
           />
           {category.is_active ? "Active" : "Inactive"}
         </span>
@@ -99,27 +100,25 @@ export function CategoryPage() {
     {
       header: "Created Date",
       cell: (category) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
-          {category.created_at ? new Date(category.created_at).toLocaleDateString() : "N/A"}
+        <span className="text-muted-foreground text-xs font-mono">
+          {formatDate(category.created_at)}
         </span>
       ),
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <h1 className="text-2xl font-bold tracking-tight">Categories Management</h1>
         <Button
           onClick={() => navigate("/dashboard/categories/new")}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
+          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 px-4 rounded-lg shadow-sm w-fit"
         >
           <PlusCircle className="w-4 h-4" />
           Add New Category
         </Button>
       </div>
-
 
       {/* Metric Cards at the Top */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -129,29 +128,33 @@ export function CategoryPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
-        <Searchbar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPage(1);
-          }}
-          searchPlaceholder="Search categories by name, ID, or description..."
-          filters={filters}
-        />
-      </div>
+      <Searchbar
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search categories by name, ID, or description..."
+        filters={filters}
+      />
 
       {/* Data Table */}
-      <DataTable<CategoryResponseDTO>
-        columns={columns}
-        data={filteredCategories}
-        pagination={paginationData}
-        onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(category) => navigate(`/dashboard/categories/${category.id}`)}
-        getRowId={(category) => category.id}
-        isLoading={isLoading}
-        emptyMessage="No categories found matching your criteria"
-      />
+      {isError ? (
+        <div className="rounded-2xl border border-border bg-card py-12 text-center text-sm text-destructive">
+          Failed to load categories.
+        </div>
+      ) : (
+        <DataTable<CategoryResponseDTO>
+          columns={columns}
+          data={filteredCategories}
+          pagination={paginationData}
+          onPageChange={(newPage) => setPage(newPage)}
+          onRowClick={(category) => navigate(`/dashboard/categories/${category.id}`)}
+          getRowId={(category) => category.id}
+          isLoading={isLoading}
+          emptyMessage="No categories found matching your criteria"
+        />
+      )}
     </div>
   );
 }

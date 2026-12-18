@@ -7,9 +7,14 @@ import DataTable from "@/components/custom/DataTable";
 import { Button } from "@/components/ui/button";
 import { Users, Layers, ShieldCheck, CheckCircle2, UserPlus } from "lucide-react";
 import type { Column } from "@/types/table.type";
-import type { TeamDetailResponseDTO, TeamLevel, TeamQueryDTO } from "@/types/team.type";
+import type {
+  TeamDetailResponseDTO,
+  TeamLevel,
+  TeamQueryDTO,
+} from "@/types/team.type";
 import { useTeamsQuery } from "@/api/team.api";
 import { useCategoriesQuery } from "@/api/category.api";
+import { formatDate } from "@/lib/date.formater";
 
 export function TeamPage() {
   const navigate = useNavigate();
@@ -20,28 +25,31 @@ export function TeamPage() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
-  const limit = 5;
+  const limit = 100;
 
-  const { data: categoriesResponse } = useCategoriesQuery({ limit: 5 });
-  const categories = categoriesResponse?.items || [];
+  const { data: categoriesResponse } = useCategoriesQuery({ limit: 100 });
+  const categories = categoriesResponse?.items ?? [];
 
   const queryParams: TeamQueryDTO = {
     page,
     limit,
-    level: levelFilter !== "all" ? (levelFilter as TeamLevel) : undefined,
+    level: levelFilter !== "all" ? levelFilter : undefined,
     is_active: statusFilter === "all" ? undefined : statusFilter === "true",
     category_id: categoryId,
     search: searchQuery || undefined,
   };
 
-  const { data: response, isLoading } = useTeamsQuery(queryParams);
+  const { data: response, isLoading, isError } = useTeamsQuery(queryParams);
 
-  const teams = response?.items || [];
-  const totalCount = response?.total || 0;
+  const teams = response?.items ?? [];
+  const totalCount = response?.total ?? 0;
 
+  // Currently computed from the current page only (up to `limit` items)
   const activeCount = teams.filter((t) => t.is_active).length;
   const l1Count = teams.filter((t) => t.level === "L1").length;
-  const l2AndL3Count = teams.filter((t) => t.level === "L2" || t.level === "L3").length;
+  const l2AndL3Count = teams.filter(
+    (t) => t.level === "L2" || t.level === "L3",
+  ).length;
 
   const filters: FilterConfig[] = [
     {
@@ -98,17 +106,17 @@ export function TeamPage() {
     {
       header: "Team ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono font-medium text-foreground",
     },
     {
       header: "Team Name",
       accessorKey: "name",
-      className: "font-medium text-slate-800 dark:text-slate-200",
+      className: "font-medium text-foreground",
     },
     {
       header: "Level",
       cell: (team) => (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-mono">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary font-mono">
           <Layers className="w-3.5 h-3.5" />
           {team.level}
         </span>
@@ -117,10 +125,11 @@ export function TeamPage() {
     {
       header: "Members",
       cell: (team) => {
-        const activeMembersCount = team.members?.filter((m) => m.is_active).length || 0;
+        const activeMembersCount =
+          team.members?.filter((m) => m.is_active).length ?? 0;
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-            <Users className="w-3.5 h-3.5 text-slate-400" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
+            <Users className="w-3.5 h-3.5 text-muted-foreground" />
             {activeMembersCount} {activeMembersCount === 1 ? "Member" : "Members"}
           </span>
         );
@@ -129,20 +138,20 @@ export function TeamPage() {
     {
       header: "Category ID",
       accessorKey: "category_id",
-      className: "text-slate-500 dark:text-slate-400 font-mono text-xs",
+      className: "text-muted-foreground font-mono text-xs",
     },
     {
       header: "Status",
       cell: (team) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${team.is_active
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-slate-500 dark:text-slate-400"
-            }`}
+          className={`inline-flex items-center gap-2 text-xs font-medium ${
+            team.is_active ? "text-success" : "text-muted-foreground"
+          }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${team.is_active ? "bg-emerald-500" : "bg-slate-400"
-              }`}
+            className={`w-2 h-2 rounded-full ${
+              team.is_active ? "bg-success" : "bg-muted-foreground/60"
+            }`}
           />
           {team.is_active ? "Active" : "Inactive"}
         </span>
@@ -151,22 +160,21 @@ export function TeamPage() {
     {
       header: "Created Date",
       cell: (team) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
-          {team.created_at ? new Date(team.created_at).toLocaleDateString() : "N/A"}
+        <span className="text-muted-foreground text-xs font-mono">
+          {formatDate(team.created_at)}
         </span>
       ),
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-
+    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
       {/* Streamlined Header: Title & Action Button on the same row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <h1 className="text-2xl font-bold tracking-tight">Teams Management</h1>
         <Button
           onClick={() => navigate("/dashboard/teams/new")}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
+          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 px-4 rounded-lg shadow-sm w-fit"
         >
           <UserPlus className="w-4 h-4" />
           Add New Team
@@ -182,29 +190,33 @@ export function TeamPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
-        <Searchbar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPage(1);
-          }}
-          searchPlaceholder="Search teams by name, ID, or description..."
-          filters={filters}
-        />
-      </div>
+      <Searchbar
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search teams by name, ID, or description..."
+        filters={filters}
+      />
 
       {/* Data Table */}
-      <DataTable<TeamDetailResponseDTO>
-        columns={columns}
-        data={teams}
-        pagination={paginationData}
-        onPageChange={(newPage) => setPage(newPage)}
-        onRowClick={(team) => navigate(`/dashboard/teams/${team.id}`)}
-        getRowId={(team) => team.id}
-        isLoading={isLoading}
-        emptyMessage="No teams found matching your criteria"
-      />
+      {isError ? (
+        <div className="rounded-2xl border border-border bg-card py-12 text-center text-sm text-destructive">
+          Failed to load teams.
+        </div>
+      ) : (
+        <DataTable<TeamDetailResponseDTO>
+          columns={columns}
+          data={teams}
+          pagination={paginationData}
+          onPageChange={(newPage) => setPage(newPage)}
+          onRowClick={(team) => navigate(`/dashboard/teams/${team.id}`)}
+          getRowId={(team) => team.id}
+          isLoading={isLoading}
+          emptyMessage="No teams found matching your criteria"
+        />
+      )}
     </div>
   );
 }
