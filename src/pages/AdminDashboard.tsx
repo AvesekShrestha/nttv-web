@@ -33,14 +33,14 @@ const LEADERBOARD_QUERY: LeaderboardQueryDTO = {};
 const AGENT_SCORES_QUERY: AgentScoreHistoryQueryDTO = {};
 
 const SERIES_COLORS = [
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#EF4444',
-  '#8B5CF6',
-  '#06B6D4',
-  '#F97316',
-  '#EC4899',
+  'var(--chart-1)',
+  'var(--success)',
+  'var(--warning)',
+  'var(--destructive)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
 ];
 
 const formatNumber = (value: number) =>
@@ -156,7 +156,7 @@ const AdminDashboard = () => {
   }, [agentScores, userNameMap, userNamesLoading]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <DashboardCard
@@ -199,7 +199,7 @@ const AdminDashboard = () => {
       {/* Ticket Distribution */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-semibold text-foreground">
             Ticket Distribution
           </h2>
 
@@ -210,7 +210,7 @@ const AdminDashboard = () => {
                 event.target.value as TicketDistributionGroupBy,
               )
             }
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+            className="rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring transition-colors"
           >
             <option value="status">By Status</option>
             <option value="priority">By Priority</option>
@@ -219,9 +219,9 @@ const AdminDashboard = () => {
         </div>
 
         {distributionLoading ? (
-          <div className="h-80 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60" />
+          <div className="h-80 animate-pulse rounded-2xl border border-border bg-card" />
         ) : distributionError ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 py-12 text-center text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-border bg-card py-12 text-center text-sm text-destructive">
             Failed to load ticket distribution
           </div>
         ) : (
@@ -234,10 +234,10 @@ const AdminDashboard = () => {
       </section>
 
       {/* Agent Leaderboard */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 backdrop-blur-md p-5 shadow-sm dark:shadow-xl transition-colors">
+      <section className="rounded-2xl border border-border bg-card text-card-foreground backdrop-blur-md p-5 shadow-sm transition-colors">
         <div className="mb-4 flex items-center gap-2.5">
-          <Trophy className="h-5 w-5 text-amber-500" />
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <Trophy className="h-5 w-5 text-warning" />
+          <h2 className="text-lg font-semibold text-foreground">
             Agent Leaderboard
           </h2>
         </div>
@@ -247,23 +247,23 @@ const AdminDashboard = () => {
             {[1, 2, 3, 4, 5].map((item) => (
               <div
                 key={item}
-                className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60"
+                className="h-12 animate-pulse rounded-lg bg-muted"
               />
             ))}
           </div>
         ) : leaderboardError ? (
-          <div className="py-8 text-center text-sm text-red-600 dark:text-red-400">
+          <div className="py-8 text-center text-sm text-destructive">
             Failed to load leaderboard
           </div>
         ) : !leaderboard?.length ? (
-          <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="py-8 text-center text-sm text-muted-foreground">
             No leaderboard data
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-border text-left text-muted-foreground">
                   <th className="px-4 py-3 font-medium">Rank</th>
                   <th className="px-4 py-3 font-medium">Agent</th>
                   <th className="px-4 py-3 text-right font-medium">
@@ -278,33 +278,34 @@ const AdminDashboard = () => {
                   .map((agent) => (
                     <tr
                       key={agent.agent_id}
-                      className="border-b border-slate-100 dark:border-slate-800/70 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                      className="border-b border-border last:border-0 hover:bg-muted/60 transition-colors"
                     >
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
                           {agent.rank <= 3 ? (
                             <Trophy
-                              className={`h-4 w-4 ${agent.rank === 1
-                                ? 'text-yellow-500'
-                                : agent.rank === 2
-                                  ? 'text-slate-400'
-                                  : 'text-amber-700 dark:text-amber-500'
-                                }`}
+                              className={`h-4 w-4 ${
+                                agent.rank === 1
+                                  ? 'text-warning'
+                                  : agent.rank === 2
+                                    ? 'text-muted-foreground'
+                                    : 'text-warning/70'
+                              }`}
                             />
                           ) : (
-                            <span className="w-4 text-center text-slate-500 dark:text-slate-400">
+                            <span className="w-4 text-center text-muted-foreground">
                               {agent.rank}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-3.5 font-medium text-foreground">
                         {userNameMap.get(agent.agent_id) ??
                           (userNamesLoading ? 'Loading...' : agent.agent_id)}
                       </td>
 
-                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
+                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-foreground">
                         {formatNumber(agent.total_points)}
                       </td>
                     </tr>
@@ -317,12 +318,12 @@ const AdminDashboard = () => {
 
       {/* Agent Score Over Time */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+        <h2 className="text-lg font-semibold text-foreground">
           Agent Score Over Time
         </h2>
 
         {agentScoresLoading ? (
-          <div className="h-80 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60" />
+          <div className="h-80 animate-pulse rounded-2xl border border-border bg-card" />
         ) : agentScoresError ? (
           <MultiAgentTimeVsScoreChart
             seriesList={[]}

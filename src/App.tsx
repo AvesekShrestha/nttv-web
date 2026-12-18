@@ -14,6 +14,7 @@ import TicketPage from "./pages/TicketPage";
 import TicketDetail from "./pages/TicketDetail";
 import { TeamPage } from "./pages/TeamPage";
 import { VerifyOtpPage } from "./pages/VerifyOtpPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 
 import { useThemeStore } from "./store/theme.store";
 import CategoryPage from "./pages/CategoryPage";
@@ -30,11 +31,8 @@ import ActivitiesPage from "./pages/ActivityPage";
 import NotificationPage from "./pages/NotificationPage";
 import ProfilePage from "./pages/ProfilePage";
 
-
 function App() {
-  const initializeTheme = useThemeStore(
-    (state) => state.initializeTheme
-  );
+  const initializeTheme = useThemeStore((state) => state.initializeTheme);
 
   useEffect(() => {
     initializeTheme();
@@ -46,11 +44,11 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-otp" element={<VerifyOtpPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
-
           <Route path="/dashboard" element={<DashboardRouter />} />
           <Route path="/dashboard/tickets" element={<TicketPage />} />
           {/* <Route path="/dashboard/report" element={<ReportPage />} /> */}
@@ -62,8 +60,6 @@ function App() {
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
           <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
           <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
-          <Route path="/dashboard/profile" element={<ProfilePage />} />
-
 
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
             <Route path="/dashboard/teams" element={<TeamPage />} />
@@ -80,10 +76,7 @@ function App() {
         </Route>
       </Route>
 
-      <Route
-        path="/"
-        element={<Navigate to="/dashboard" replace />}
-      />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

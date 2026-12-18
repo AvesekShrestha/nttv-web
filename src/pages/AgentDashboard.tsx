@@ -18,6 +18,9 @@ import {
   useLeaderboardQuery,
 } from "@/api/analytics.api";
 
+const LEADERBOARD_QUERY = {};
+const SCORE_HISTORY_QUERY = {};
+
 const ACTIVITY_LABELS: Record<string, string> = {
   ACKNOWLEDGED: "Ticket Acknowledged",
   COMPLETED: "Ticket Resolved",
@@ -28,6 +31,9 @@ const ACTIVITY_LABELS: Record<string, string> = {
   RESOLUTION_SLA_BREACHED: "Resolution SLA Breached",
 };
 
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat().format(value);
+
 function formatActivityLabel(type: string): string {
   return (
     ACTIVITY_LABELS[type] ??
@@ -36,6 +42,12 @@ function formatActivityLabel(type: string): string {
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase())
   );
+}
+
+function toTimestamp(value?: string): number {
+  if (!value) return 0;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
 function formatDateTime(value?: string): string {
@@ -50,9 +62,20 @@ function formatDateTime(value?: string): string {
   });
 }
 
-function calculateSlaCompliance(eligible: number, breached: number): number {
-  if (eligible <= 0) return 0;
-  return Math.round(((eligible - breached) / eligible) * 100);
+function calculateSlaCompliance(
+  eligible: number,
+  breached: number
+): number | null {
+  if (eligible <= 0) return null;
+  const withinSla = Math.max(0, eligible - breached);
+  return Math.round((withinSla / eligible) * 100);
+}
+
+function formatSlaDescription(eligible: number, breached: number): string {
+  const compliance = calculateSlaCompliance(eligible, breached);
+  return compliance === null
+    ? "No eligible tickets yet"
+    : `${compliance}% compliance`;
 }
 
 export function AgentDashboard() {
@@ -78,13 +101,13 @@ export function AgentDashboard() {
     data: scoreHistory,
     isLoading: isScoreLoading,
     isError: isScoreError,
-  } = useAgentScoreHistoryQuery(agentId, {}, enabled);
+  } = useAgentScoreHistoryQuery(agentId, SCORE_HISTORY_QUERY, enabled);
 
   const {
     data: leaderboard,
     isLoading: isLeaderboardLoading,
     isError: isLeaderboardError,
-  } = useLeaderboardQuery({});
+  } = useLeaderboardQuery(LEADERBOARD_QUERY);
 
   const { data: agentsResponse } = useUsersQuery({
     page: 1,
@@ -102,6 +125,31 @@ export function AgentDashboard() {
     return map;
   }, [agentsResponse?.items]);
 
+  const sortedLeaderboard = useMemo(
+    () => [...(leaderboard ?? [])].sort((a, b) => a.rank - b.rank),
+    [leaderboard]
+  );
+
+  const topAgents = useMemo(
+    () => sortedLeaderboard.slice(0, 5),
+    [sortedLeaderboard]
+  );
+
+  const currentAgentEntry = useMemo(() => {
+    if (!agentId) return undefined;
+    const inTop = topAgents.some((entry) => entry.agent_id === agentId);
+    if (inTop) return undefined;
+    return sortedLeaderboard.find((entry) => entry.agent_id === agentId);
+  }, [agentId, topAgents, sortedLeaderboard]);
+
+  const recentActivities = useMemo(
+    () =>
+      [...(scoreHistory?.activity_breakdown ?? [])]
+        .sort((a, b) => toTimestamp(b.occurred_at) - toTimestamp(a.occurred_at))
+        .slice(0, 8),
+    [scoreHistory?.activity_breakdown]
+  );
+
   const isLoading =
     isUserLoading ||
     (enabled &&
@@ -112,20 +160,18 @@ export function AgentDashboard() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Loading dashboard...
-        </p>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading dashboard...</p>
       </div>
     );
   }
 
   if (hasError || !agentId) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950 p-6">
-        <AlertCircle className="w-8 h-8 text-red-500" />
-        <p className="text-sm text-red-600 dark:text-red-400">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background p-6">
+        <AlertCircle className="w-8 h-8 text-destructive" />
+        <p className="text-sm text-destructive">
           Failed to load dashboard data.
         </p>
       </div>
@@ -157,38 +203,60 @@ export function AgentDashboard() {
     { name: "Breached", total: resBreached },
   ];
 
-  const topAgents = leaderboard?.slice(0, 5) ?? [];
-  const recentActivities = [...(scoreHistory?.activity_breakdown ?? [])]
-    .sort(
-      (a, b) =>
-        new Date(b.occurred_at ?? 0).getTime() -
-        new Date(a.occurred_at ?? 0).getTime()
-    )
-    .slice(0, 8);
+  const renderLeaderboardRow = (entry: (typeof sortedLeaderboard)[number]) => {
+    const isCurrentAgent = entry.agent_id === agentId;
+    const agentName = agentNameMap.get(entry.agent_id) ?? entry.agent_id;
+
+    return (
+      <div
+        key={entry.agent_id}
+        className={`px-6 py-4 flex items-center justify-between gap-3 ${
+          isCurrentAgent ? "bg-primary/10" : ""
+        }`}
+      >
+        <div className="flex items-center gap-4 min-w-0">
+          <span className="text-sm font-mono font-semibold text-muted-foreground w-6">
+            #{entry.rank}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground truncate">
+              {isCurrentAgent ? `${agentName} (You)` : agentName}
+            </p>
+            {isCurrentAgent && (
+              <p className="text-xs text-primary">Your position</p>
+            )}
+          </div>
+        </div>
+        <span className="text-sm font-semibold font-mono text-foreground shrink-0">
+          {formatNumber(entry.total_points)} pts
+        </span>
+      </div>
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-10 space-y-8 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-background p-6 lg:p-10 space-y-8 text-foreground transition-colors">
       {/* Performance Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <DashboardCard
           icon={Ticket}
           title="Tickets Received"
-          value={receivedCount}
+          value={formatNumber(receivedCount)}
         />
         <DashboardCard
           icon={Clock}
           title="Tickets Acknowledged"
-          value={acknowledgedCount}
+          value={formatNumber(acknowledgedCount)}
         />
         <DashboardCard
           icon={CheckCircle2}
           title="Tickets Resolved"
-          value={resolvedCount}
+          value={formatNumber(resolvedCount)}
         />
         <DashboardCard
           icon={Award}
           title="Score Earned"
-          value={earnedPoints}
+          value={formatNumber(earnedPoints)}
         />
       </div>
 
@@ -197,10 +265,10 @@ export function AgentDashboard() {
         <div className="space-y-2">
           <AnalyticsPieChart
             title="Acknowledgment SLA"
-            description={`${calculateSlaCompliance(ackEligible, ackBreached)}% compliance`}
+            description={formatSlaDescription(ackEligible, ackBreached)}
             data={acknowledgmentDistribution}
           />
-          <p className="text-xs text-slate-500 dark:text-slate-400 px-2">
+          <p className="text-xs text-muted-foreground px-2">
             {ackBreached} breached out of {ackEligible} eligible tickets
           </p>
         </div>
@@ -208,10 +276,10 @@ export function AgentDashboard() {
         <div className="space-y-2">
           <AnalyticsPieChart
             title="Resolution SLA"
-            description={`${calculateSlaCompliance(resEligible, resBreached)}% compliance`}
+            description={formatSlaDescription(resEligible, resBreached)}
             data={resolutionDistribution}
           />
-          <p className="text-xs text-slate-500 dark:text-slate-400 px-2">
+          <p className="text-xs text-muted-foreground px-2">
             {resBreached} breached out of {resEligible} eligible tickets
           </p>
         </div>
@@ -220,103 +288,79 @@ export function AgentDashboard() {
       {/* Leaderboard & Score Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Leaderboard */}
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="px-6 pt-6 pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="lg:col-span-7 bg-card text-card-foreground border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="px-6 pt-6 pb-4 border-b border-border">
             <h2 className="text-base font-semibold">Agent Leaderboard</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Top 5 agents ranked by total points
             </p>
           </div>
 
           {topAgents.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400 py-10 text-center">
+            <p className="text-sm text-muted-foreground py-10 text-center">
               No leaderboard data available.
             </p>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {topAgents.map((entry) => {
-                const isCurrentAgent = entry.agent_id === agentId;
-                const agentName =
-                  agentNameMap.get(entry.agent_id) ?? entry.agent_id;
-
-                return (
-                  <div
-                    key={entry.agent_id}
-                    className={`px-6 py-4 flex items-center justify-between gap-3 ${
-                      isCurrentAgent ? "bg-blue-50/70 dark:bg-blue-950/20" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className="text-sm font-mono font-semibold text-slate-400 w-6">
-                        #{entry.rank}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">
-                          {isCurrentAgent ? `${agentName} (You)` : agentName}
-                        </p>
-                        {isCurrentAgent && (
-                          <p className="text-xs text-blue-500">Your position</p>
-                        )}
-                      </div>
-                    </div>
-                    <span className="text-sm font-semibold font-mono shrink-0">
-                      {entry.total_points} pts
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="divide-y divide-border">
+              {topAgents.map(renderLeaderboardRow)}
+              {currentAgentEntry && (
+                <div className="border-t-2 border-dashed border-border">
+                  {renderLeaderboardRow(currentAgentEntry)}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* Score Breakdown */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="lg:col-span-5 bg-card text-card-foreground border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b border-border">
             <div>
               <h2 className="text-base font-semibold">Score Breakdown</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Recent point-earning and penalty events
               </p>
             </div>
-            <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
-              {earnedPoints} pts
+            <span className="text-xs font-mono font-semibold text-muted-foreground">
+              {formatNumber(earnedPoints)} pts
             </span>
           </div>
 
           {recentActivities.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400 py-10 px-6 text-center">
+            <p className="text-sm text-muted-foreground py-10 px-6 text-center">
               No score activity available.
             </p>
           ) : (
-            <div className="w-full divide-y divide-slate-200/80 dark:divide-slate-800/80">
+            <div className="w-full divide-y divide-border">
               {recentActivities.map((item, idx) => {
-                const isNegative = item.total_points < 0;
+                const pointsColor =
+                  item.total_points < 0
+                    ? "text-destructive"
+                    : item.total_points > 0
+                      ? "text-success"
+                      : "text-muted-foreground";
                 const formattedTime = formatDateTime(item.occurred_at);
 
                 return (
                   <div
-                    key={`${item.activity_type}-${item.occurred_at}-${idx}`}
-                    className="w-full px-6 py-3.5 flex items-center justify-between gap-3 transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
+                    key={`${item.activity_type}-${item.occurred_at ?? "unknown"}-${idx}`}
+                    className="w-full px-6 py-3.5 flex items-center justify-between gap-3 transition-colors hover:bg-muted/60"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">
+                      <p className="text-sm font-medium text-foreground truncate">
                         {formatActivityLabel(item.activity_type)}
                       </p>
                       {formattedTime && (
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {formattedTime}
                         </p>
                       )}
                     </div>
                     <span
-                      className={`text-sm font-mono font-semibold shrink-0 ${
-                        isNegative
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-emerald-600 dark:text-emerald-400"
-                      }`}
+                      className={`text-sm font-mono font-semibold shrink-0 ${pointsColor}`}
                     >
                       {item.total_points > 0 ? "+" : ""}
-                      {item.total_points} pts
+                      {formatNumber(item.total_points)} pts
                     </span>
                   </div>
                 );
