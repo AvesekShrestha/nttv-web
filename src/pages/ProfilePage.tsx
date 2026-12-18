@@ -86,7 +86,7 @@ export function ProfilePage() {
 
   const email = user?.email || "";
   const isVerified = Boolean(user?.is_active);
-  const isAgent = user?.role === "agent";
+  const isAgent = user?.role === "AGENT";
   const isAvailable = Boolean(user?.is_available);
 
   const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
@@ -295,8 +295,8 @@ export function ProfilePage() {
 
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isVerified
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
                   }`}
               >
                 <span
@@ -310,8 +310,8 @@ export function ProfilePage() {
               {isAgent && (
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isAvailable
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                      : "bg-slate-500/10 text-slate-600 dark:text-slate-400 ring-1 ring-slate-500/20"
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                    : "bg-slate-500/10 text-slate-600 dark:text-slate-400 ring-1 ring-slate-500/20"
                     }`}
                 >
                   <span
@@ -569,8 +569,8 @@ export function ProfilePage() {
                   disabled={isSending || resendCooldown > 0}
                   onClick={handleRequestCode}
                   className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${!otpSent
-                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                      : "border-slate-200 dark:border-slate-700"
+                    ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                    : "border-slate-200 dark:border-slate-700"
                     }`}
                 >
                   {otpSent ? (
