@@ -12,6 +12,7 @@ export interface AuthUser {
   role: string;
   level: string | null;
   is_active: boolean;
+  is_available: boolean;
   created_at: string;
   updated_at: string;
 }

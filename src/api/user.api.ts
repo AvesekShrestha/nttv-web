@@ -15,6 +15,7 @@ import type {
   UserResponseDTO,
   CreateStaffDTO,
   UserQueryDTO,
+  ChangeAvailabilityDTO,
 } from "@/types/user.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 import type { AuthUser } from "@/types/auth.type";
@@ -163,6 +164,54 @@ export const useCreateStaffMutation = () => {
     onError: (err: AxiosError<ApiErrorResponse>) => {
       toast.error(
         err.response?.data?.message ?? "Failed to create staff member",
+      );
+    },
+  });
+};
+
+export const changeAvailability = async (
+  userId: string,
+  payload: ChangeAvailabilityDTO,
+): Promise<UserResponseDTO> => {
+  const response = await api.patch<UserResponseDTO>(
+    `/api/v1/user/${userId}/change-availability`,
+    payload,
+  );
+
+  return response.data;
+};
+
+export const useChangeAvailabilityMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      userId,
+      payload,
+    }: {
+      userId: string;
+      payload: ChangeAvailabilityDTO;
+    }) => changeAvailability(userId, payload),
+
+    onSuccess: (_, variables) => {
+      toast.success("Availability updated successfully");
+
+      queryClient.invalidateQueries({
+        queryKey: ["users", "me"],
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ["users", "detail", variables.userId],
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ["users", "list"],
+      });
+    },
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to update availability",
       );
     },
   });

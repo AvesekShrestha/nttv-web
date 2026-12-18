@@ -19,7 +19,11 @@ import {
   useResendOtpMutation,
   useVerifyOtpMutation,
 } from "@/api/auth.api";
+
+import { useChangeAvailabilityMutation } from "@/api/user.api";
+
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 
 import { localstorageUtil } from "@/lib/localstorage";
 
@@ -27,6 +31,8 @@ import type {
   OTPResendDTO,
   OTPVerifyDTO,
 } from "@/types/auth.type";
+import type { ChangeAvailabilityDTO } from "@/types/user.type";
+
 import type { ApiErrorResponse } from "@/types/error.response.type";
 import type { OtpSession } from "@/types/otp.type";
 
@@ -60,8 +66,11 @@ export function ProfilePage() {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
 
+  console.log(user);
+
   const resendOtpMutation = useResendOtpMutation();
   const verifyOtpMutation = useVerifyOtpMutation();
+  const changeAvailabilityMutation = useChangeAvailabilityMutation();
 
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
@@ -73,9 +82,12 @@ export function ProfilePage() {
 
   const isSending = resendOtpMutation.isPending;
   const isVerifying = verifyOtpMutation.isPending;
+  const isUpdatingAvailability = changeAvailabilityMutation.isPending;
 
   const email = user?.email || "";
   const isVerified = Boolean(user?.is_active);
+  const isAgent = user?.role === "agent";
+  const isAvailable = Boolean(user?.is_available);
 
   const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
 
@@ -116,6 +128,31 @@ export function ProfilePage() {
   }, [email, isVerified]);
 
   if (!user) return null;
+
+  // ==================== TOGGLE AVAILABILITY ====================
+
+  const handleToggleAvailability = (nextAvailable: boolean) => {
+    if (!isAgent || !user.id || isUpdatingAvailability) return;
+
+    const payload: ChangeAvailabilityDTO = {
+      available: nextAvailable,
+    };
+
+    changeAvailabilityMutation.mutate(
+      { userId: user.id, payload },
+      {
+        onSuccess: (ok) => {
+          if (!ok) return;
+
+          useAuthStore.setState((state) => ({
+            user: state.user
+              ? { ...state.user, is_available: nextAvailable }
+              : null,
+          }));
+        },
+      },
+    );
+  };
 
   // ==================== REQUEST OTP ====================
 
@@ -206,7 +243,6 @@ export function ProfilePage() {
       await queryClient.invalidateQueries({
         queryKey: ["users"],
       });
-
     } catch (err) {
       handleFailedAttempt(
         getErrorMessage(err, "Invalid verification code"),
@@ -252,15 +288,15 @@ export function ProfilePage() {
           </div>
 
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-lg font-semibold tracking-tight">
                 {user.username}
               </h1>
 
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isVerified
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
                   }`}
               >
                 <span
@@ -270,6 +306,22 @@ export function ProfilePage() {
 
                 {isVerified ? "Email Verified" : "Email Unverified"}
               </span>
+
+              {isAgent && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ${isAvailable
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                      : "bg-slate-500/10 text-slate-600 dark:text-slate-400 ring-1 ring-slate-500/20"
+                    }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${isAvailable ? "bg-emerald-500" : "bg-slate-400"
+                      }`}
+                  />
+
+                  {isAvailable ? "Available" : "Unavailable"}
+                </span>
+              )}
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -285,14 +337,38 @@ export function ProfilePage() {
         {/* Account Information */}
 
         <section className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
-          <div className="px-6 py-4">
-            <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-              Account Information
-            </h2>
+          <div className="px-6 py-4 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                Account Information
+              </h2>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Your portal identity, access role, and timestamps
-            </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Your portal identity, access role, and timestamps
+              </p>
+            </div>
+
+            {isAgent && (
+              <div className="flex items-center gap-2.5 shrink-0">
+                <label
+                  htmlFor="profile-availability-switch"
+                  className="text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none"
+                >
+                  {isUpdatingAvailability
+                    ? "Updating..."
+                    : isAvailable
+                      ? "Available"
+                      : "Unavailable"}
+                </label>
+
+                <Switch
+                  id="profile-availability-switch"
+                  checked={isAvailable}
+                  disabled={isUpdatingAvailability}
+                  onCheckedChange={handleToggleAvailability}
+                />
+              </div>
+            )}
           </div>
 
           <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -493,8 +569,8 @@ export function ProfilePage() {
                   disabled={isSending || resendCooldown > 0}
                   onClick={handleRequestCode}
                   className={`w-full h-9 text-xs gap-1.5 rounded-lg cursor-pointer ${!otpSent
-                    ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                    : "border-slate-200 dark:border-slate-700"
+                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                      : "border-slate-200 dark:border-slate-700"
                     }`}
                 >
                   {otpSent ? (
@@ -537,3 +613,4 @@ export function ProfilePage() {
 }
 
 export default ProfilePage;
+

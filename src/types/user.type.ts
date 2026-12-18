@@ -7,6 +7,7 @@ export interface UserResponseDTO {
   role: string;
   level: string | null;
   is_active: boolean;
+  is_available: boolean;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -26,4 +27,8 @@ export interface UserQueryDTO {
   level?: string;
   is_active?: boolean;
   search?: string;
+}
+
+export interface ChangeAvailabilityDTO {
+  available: boolean;
 }
