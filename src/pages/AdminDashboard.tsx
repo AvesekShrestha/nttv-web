@@ -282,10 +282,6 @@ const AdminDashboard = () => {
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
             Ticket Location Heatmap
           </h2>
-
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Geographic distribution of reported tickets across locations.
-          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 shadow-sm">
@@ -375,13 +371,12 @@ const AdminDashboard = () => {
                         <div className="flex items-center gap-2">
                           {agent.rank <= 3 ? (
                             <Trophy
-                              className={`h-4 w-4 ${
-                                agent.rank === 1
+                              className={`h-4 w-4 ${agent.rank === 1
                                   ? 'text-warning'
                                   : agent.rank === 2
                                     ? 'text-muted-foreground'
                                     : 'text-warning/70'
-                              }`}
+                                }`}
                             />
                           ) : (
                             <span className="w-4 text-center text-muted-foreground">

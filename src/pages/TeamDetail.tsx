@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Users,
@@ -14,9 +14,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 import {
-  useTeamsQuery, // <-- Replace with your list hook from @/api/team.api (calls GET /api/v1/team/)
+  useTeamsQuery,
   useTeamDetailQuery,
   useUpdateTeamMutation,
   useDeleteTeamMutation,
@@ -26,7 +25,17 @@ import {
 import { useUsersQuery } from "@/api/user.api";
 import { useCategoryDetailQuery } from "@/api/category.api";
 import { Button } from "@/components/ui/button";
-import type { TeamLevel, TeamUpdateDTO } from "@/types/team.type";
+import type {
+  TeamDetailResponseDTO,
+  TeamLevel,
+  TeamMemberResponseDTO,
+  TeamResponseDTO,
+  TeamUpdateDTO,
+} from "@/types/team.type";
+
+type TeamListEntry = TeamResponseDTO & {
+  members?: TeamMemberResponseDTO[];
+};
 
 export function TeamDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -48,15 +57,16 @@ export function TeamDetailPage() {
     category_id: "",
   });
 
-  // 1. Fetch team details
   const {
     data: team,
     isLoading: isTeamLoading,
     isError: isTeamError,
-  } = useTeamDetailQuery(id || "");
+  } = useTeamDetailQuery(id || "") as {
+    data: TeamDetailResponseDTO | undefined;
+    isLoading: boolean;
+    isError: boolean;
+  };
 
-  // 2. Fetch paginated teams list (GET /api/v1/team/?page=1&limit=5&sort_by=created_at&sort_order=desc)
-  //    to read assigned members from the matching team entry
   const { data: teamsListData } = useTeamsQuery({
     page: 1,
     limit: 5,
@@ -64,18 +74,16 @@ export function TeamDetailPage() {
     sort_order: "desc",
   });
 
-  const teamsList = Array.isArray(teamsListData)
+  const teamsList: TeamListEntry[] = Array.isArray(teamsListData)
     ? teamsListData
     : teamsListData?.items || [];
 
   const matchedTeamFromList = teamsList.find((t) => t.id === id);
-  const assignedMembers =
+  const assignedMembers: TeamMemberResponseDTO[] =
     matchedTeamFromList?.members ?? team?.members ?? [];
 
-  // 3. Fetch category details directly by ID
   const { data: category } = useCategoryDetailQuery(team?.category_id || "");
 
-  // 4. Fetch users to resolve assigned member usernames
   const assignedMemberIds = assignedMembers.map((m) => m.user_id);
   const { data: assignedUsersData } = useUsersQuery({
     page: 1,
@@ -85,7 +93,6 @@ export function TeamDetailPage() {
     ? assignedUsersData
     : assignedUsersData?.items || [];
 
-  // 5. Fetch available users filtered on the backend by level and search query
   const { data: availableUsersData, isLoading: isUsersLoading } = useUsersQuery(
     {
       page: 1,
@@ -117,7 +124,7 @@ export function TeamDetailPage() {
     setIsEditOpen(true);
   };
 
-  const handleUpdateTeam = async (e: React.FormEvent) => {
+  const handleUpdateTeam = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!id || !editForm.name.trim()) return;
 
@@ -130,11 +137,9 @@ export function TeamDetailPage() {
 
     try {
       await updateTeamMutation.mutateAsync({ id, payload });
-      toast.success("Team updated successfully");
       setIsEditOpen(false);
-    } catch (error) {
-      console.error("Failed to update team:", error);
-      toast.error("Failed to update team");
+    } catch {
+      return;
     }
   };
 
@@ -142,12 +147,10 @@ export function TeamDetailPage() {
     if (!id) return;
     try {
       await deleteTeamMutation.mutateAsync(id);
-      toast.success("Team deleted successfully");
       setIsDeleteOpen(false);
       navigate(-1);
-    } catch (error) {
-      console.error("Failed to delete team:", error);
-      toast.error("Failed to delete team");
+    } catch {
+      return;
     }
   };
 
@@ -158,10 +161,8 @@ export function TeamDetailPage() {
         teamId: id,
         memberId: userId,
       });
-      toast.success("Member added to team");
-    } catch (error) {
-      console.error("Failed to add team member:", error);
-      toast.error("Failed to add team member");
+    } catch {
+      return;
     }
   };
 
@@ -170,12 +171,10 @@ export function TeamDetailPage() {
     try {
       await removeMemberMutation.mutateAsync({
         teamId: id,
-        memberId: memberId,
+        memberId,
       });
-      toast.success("Member removed from team");
-    } catch (error) {
-      console.error("Failed to remove team member:", error);
-      toast.error("Failed to remove team member");
+    } catch {
+      return;
     }
   };
 
@@ -212,7 +211,6 @@ export function TeamDetailPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Button
@@ -233,7 +231,6 @@ export function TeamDetailPage() {
           </div>
         </div>
 
-        {/* Edit & Delete Actions */}
         <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
           <Button
             variant="outline"
@@ -257,40 +254,36 @@ export function TeamDetailPage() {
       </div>
 
       <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
-        {/* Summary Card */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-sm dark:shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors">
           <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
             <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl bg-indigo-50 dark:bg-indigo-600/20 border border-indigo-100 dark:border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xl">
               <Users className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 break-words">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 wrap-break-word">
                 {team.name}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 wrap-break-word">
                 {team.description || "No description provided."}
               </p>
             </div>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full w-fit shrink-0 ${
-              team.is_active
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full w-fit shrink-0 ${team.is_active
                 ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
-            }`}
+              }`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                team.is_active
+              className={`w-1.5 h-1.5 rounded-full ${team.is_active
                   ? "bg-emerald-500 dark:bg-emerald-400"
                   : "bg-slate-400 dark:bg-slate-500"
-              }`}
+                }`}
             />
             {team.is_active ? "Active" : "Inactive"}
           </span>
         </div>
 
-        {/* Team Metadata */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-sm dark:shadow-2xl space-y-4 sm:space-y-6 transition-colors">
           <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
             Team Metadata
@@ -334,7 +327,6 @@ export function TeamDetailPage() {
           </div>
         </div>
 
-        {/* Assigned Members */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-sm dark:shadow-2xl space-y-4 transition-colors">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -363,11 +355,7 @@ export function TeamDetailPage() {
                       .toLowerCase() === normalizedMemberUserId
                 );
 
-                const displayName =
-                  (member as { username?: string }).username ||
-                  (member as { user?: { username?: string } }).user?.username ||
-                  matchedUser?.username ||
-                  member.user_id;
+                const displayName = matchedUser?.username || member.user_id;
 
                 return (
                   <div
@@ -387,7 +375,7 @@ export function TeamDetailPage() {
                             ({member.user_id})
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono break-words">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono wrap-break-word">
                           Joined:{" "}
                           {member.joined_at
                             ? new Date(member.joined_at).toLocaleString()
@@ -399,18 +387,16 @@ export function TeamDetailPage() {
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 pl-11 sm:pl-0 shrink-0">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-full ${
-                          member.is_active
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-full ${member.is_active
                             ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
-                        }`}
+                          }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            member.is_active
+                          className={`w-1.5 h-1.5 rounded-full ${member.is_active
                               ? "bg-emerald-500 dark:bg-emerald-400"
                               : "bg-slate-400 dark:bg-slate-500"
-                          }`}
+                            }`}
                         />
                         {member.is_active ? "Active" : "Inactive"}
                       </span>
@@ -432,7 +418,6 @@ export function TeamDetailPage() {
           </div>
         </div>
 
-        {/* Available Agents */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-sm dark:shadow-2xl space-y-4 transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
             <div className="min-w-0">
@@ -510,11 +495,10 @@ export function TeamDetailPage() {
           </div>
         </div>
 
-        {/* Timestamps */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-500 font-mono">
           <div className="flex items-center gap-1.5">
             <Clock className="w-3 h-3 shrink-0 text-slate-400 dark:text-slate-600" />
-            <span className="break-words">
+            <span className="wrap-break-word">
               Created:{" "}
               {team.created_at
                 ? new Date(team.created_at).toLocaleString()
@@ -523,7 +507,7 @@ export function TeamDetailPage() {
           </div>
           <div className="flex items-center gap-1.5">
             <Clock className="w-3 h-3 shrink-0 text-slate-400 dark:text-slate-600" />
-            <span className="break-words">
+            <span className="wrap-break-word">
               Updated:{" "}
               {team.updated_at
                 ? new Date(team.updated_at).toLocaleString()
@@ -533,7 +517,6 @@ export function TeamDetailPage() {
         </div>
       </div>
 
-      {/* Edit Team Modal */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl">
@@ -640,7 +623,6 @@ export function TeamDetailPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
       {isDeleteOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-4 sm:p-5 space-y-4">
@@ -652,7 +634,7 @@ export function TeamDetailPage() {
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Delete Team
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+                <p className="text-xs text-slate-500 dark:text-slate-400 wrap-break-word">
                   Are you sure you want to delete{" "}
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     {team.name}
@@ -690,3 +672,4 @@ export function TeamDetailPage() {
 }
 
 export default TeamDetailPage;
+

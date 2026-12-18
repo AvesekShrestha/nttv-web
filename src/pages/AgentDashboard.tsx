@@ -119,7 +119,7 @@ export function AgentDashboard() {
     const map = new Map<string, string>();
     for (const agent of agentsResponse?.items ?? []) {
       const displayName =
-        agent.full_name || agent.username || agent.email || agent.id;
+        agent.username || agent.email || agent.id;
       map.set(agent.id, displayName);
     }
     return map;
@@ -210,9 +210,8 @@ export function AgentDashboard() {
     return (
       <div
         key={entry.agent_id}
-        className={`px-6 py-4 flex items-center justify-between gap-3 ${
-          isCurrentAgent ? "bg-primary/10" : ""
-        }`}
+        className={`px-6 py-4 flex items-center justify-between gap-3 ${isCurrentAgent ? "bg-primary/10" : ""
+          }`}
       >
         <div className="flex items-center gap-4 min-w-0">
           <span className="text-sm font-mono font-semibold text-muted-foreground w-6">

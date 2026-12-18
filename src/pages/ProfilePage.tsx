@@ -78,13 +78,9 @@ const formatDateTime = (value?: string) => {
   });
 };
 
-// ==================== PROFILE PAGE ====================
-
 export function ProfilePage() {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
-
-  console.log(user);
 
   const resendOtpMutation = useResendOtpMutation();
   const verifyOtpMutation = useVerifyOtpMutation();
@@ -109,7 +105,6 @@ export function ProfilePage() {
   const isAvailable = Boolean(user?.is_available);
 
   const isLocked = attemptsUsed >= OTP_MAX_ATTEMPTS;
-
 
   useEffect(() => {
     if (!email || isVerified) return;
@@ -147,8 +142,6 @@ export function ProfilePage() {
 
   if (!user) return null;
 
-  // ==================== TOGGLE AVAILABILITY ====================
-
   const handleToggleAvailability = (nextAvailable: boolean) => {
     if (!isAgent || !user.id || isUpdatingAvailability) return;
 
@@ -172,9 +165,6 @@ export function ProfilePage() {
     );
   };
 
-  // ==================== REQUEST OTP ====================
-  // ==================== HANDLERS ====================
-
   const handleCopyId = async () => {
     const textToCopy = String(user.id ?? "");
     if (!textToCopy) return;
@@ -186,7 +176,6 @@ export function ProfilePage() {
         throw new Error("Clipboard API unavailable");
       }
     } catch {
-      // Fallback for HTTP / non-secure contexts
       const textArea = document.createElement("textarea");
       textArea.value = textToCopy;
       textArea.style.position = "fixed";
@@ -312,21 +301,15 @@ export function ProfilePage() {
     setOtpError(message);
   };
 
-  // ==================== DERIVED STATES ====================
-
   const initials = (user.username || "U")
     .slice(0, 2)
     .toUpperCase();
 
-  // ==================== UI ====================
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-10 text-slate-900 dark:text-slate-100 transition-colors">
       <div className="max-w-5xl mx-auto space-y-6">
-        {/* ==================== HERO PROFILE CARD ==================== */}
         <section className="relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
-          {/* Decorative Banner */}
-          <div className="relative h-28 sm:h-32 w-full bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 dark:from-indigo-700 dark:via-blue-700 dark:to-slate-900 overflow-hidden">
+          <div className="relative h-28 sm:h-32 w-full bg-linear-to-r from-indigo-600 via-blue-600 to-sky-500 dark:from-indigo-700 dark:via-blue-700 dark:to-slate-900 overflow-hidden">
             <div
               aria-hidden="true"
               className="absolute inset-0 opacity-20"
@@ -346,12 +329,10 @@ export function ProfilePage() {
             />
           </div>
 
-          {/* Profile Identity Row */}
           <div className="px-6 sm:px-8 pb-7">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 -mt-12 sm:-mt-14 relative z-10">
               <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
-                {/* Elevated Avatar (stays overlapping the banner) */}
-                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center text-3xl sm:text-4xl font-bold tracking-tight ring-4 ring-white dark:ring-slate-900 shadow-lg shrink-0 select-none">
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-linear-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center text-3xl sm:text-4xl font-bold tracking-tight ring-4 ring-white dark:ring-slate-900 shadow-lg shrink-0 select-none">
                   {initials}
                   <span
                     title={isVerified ? "Verified Account" : "Pending Verification"}
@@ -368,7 +349,6 @@ export function ProfilePage() {
                   </span>
                 </div>
 
-                {/* Name, Email & Badges (pushed down below the blue banner) */}
                 <div className="space-y-1.5 sm:pt-16">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
@@ -389,30 +369,6 @@ export function ProfilePage() {
                     </span>
                   </div>
 
-
-
-                  {isAgent && (
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <label
-                        htmlFor="profile-availability-switch"
-                        className="text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none"
-                      >
-                        {isUpdatingAvailability
-                          ? "Updating..."
-                          : isAvailable
-                            ? "Available"
-                            : "Unavailable"}
-                      </label>
-
-                      <Switch
-                        id="profile-availability-switch"
-                        checked={isAvailable}
-                        disabled={isUpdatingAvailability}
-                        onCheckedChange={handleToggleAvailability}
-                      />
-                    </div>
-                  )}
-
                   <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{user.email}</span>
@@ -420,7 +376,6 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {/* Right Quick Chips (aligned with the username row) */}
               <div className="flex flex-wrap items-center gap-2 sm:pt-16">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                   <Shield className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -438,9 +393,7 @@ export function ProfilePage() {
           </div>
         </section>
 
-        {/* ==================== 2-COLUMN CONTENT ==================== */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* Account Information */}
           <section className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
               <div>
@@ -454,7 +407,6 @@ export function ProfilePage() {
             </div>
 
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Username Tile */}
               <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
@@ -471,7 +423,6 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {/* Email Tile */}
               <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -488,7 +439,6 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {/* Role Tile */}
               <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400">
@@ -505,7 +455,6 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {/* Level Tile */}
               <div className="group rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400">
@@ -522,7 +471,6 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {/* User ID Tile */}
               <div className="sm:col-span-2 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-3 transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/30">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -561,7 +509,6 @@ export function ProfilePage() {
               </div>
             </div>
 
-            {/* Footer Timestamps */}
             <div className="px-6 py-3.5 bg-slate-50/80 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -575,159 +522,208 @@ export function ProfilePage() {
             </div>
           </section>
 
-          {/* Email Verification Card */}
-          <aside className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Security & Verification
-              </h3>
+          <aside className="space-y-6">
+            {isAgent && (
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Availability Status
+                  </h3>
 
-              {secondsLeft > 0 && !isVerified && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/60 dark:border-indigo-500/20 text-[11px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                  <Clock className="w-3 h-3" />
-                  {formatSeconds(secondsLeft)}
-                </span>
-              )}
-            </div>
-
-            <div className="p-5 space-y-4">
-              {isVerified ? (
-                <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50/50 dark:from-emerald-500/10 dark:to-teal-500/5 border border-emerald-200/70 dark:border-emerald-500/20 p-5 text-center space-y-3">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-8 ring-emerald-500/5">
-                    <CheckCircle2 className="w-6 h-6" />
-                  </div>
-
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">
-                      Email Verified
-                    </p>
-                    <p className="text-xs text-emerald-700/90 dark:text-emerald-400/80 leading-relaxed">
-                      Your email address ownership is confirmed and your account is fully active.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-start gap-3 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 p-3.5 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <p>
-                      Verify{" "}
-                      <span className="font-semibold text-amber-950 dark:text-amber-200 break-all">
-                        {user.email}
-                      </span>{" "}
-                      with a 6-digit code. Codes expire after 5 minutes.
-                    </p>
-                  </div>
-
-                  {/* OTP Input Form */}
-                  {otpSent && (
-                    <form
-                      onSubmit={handleVerifyCode}
-                      className="space-y-3 pt-1"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <label
-                            htmlFor="profile-otp"
-                            className="font-medium text-slate-600 dark:text-slate-400"
-                          >
-                            Verification code
-                          </label>
-
-                          {attemptsUsed > 0 && !isLocked && (
-                            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                              {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
-                            </span>
-                          )}
-                        </div>
-
-                        <input
-                          id="profile-otp"
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          disabled={
-                            isVerifying || isLocked || secondsLeft <= 0
-                          }
-                          value={otpCode}
-                          onChange={(e) => {
-                            setOtpCode(
-                              e.target.value.replace(/\D/g, "").slice(0, 6),
-                            );
-                            setOtpError("");
-                          }}
-                          placeholder="000000"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-center font-mono text-lg font-semibold tracking-[0.4em] text-slate-900 dark:text-slate-100 outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:opacity-50"
-                        />
-                      </div>
-
-                      <Button
-                        type="submit"
-                        disabled={
-                          isVerifying ||
-                          isLocked ||
-                          secondsLeft <= 0 ||
-                          otpCode.length < 6
-                        }
-                        className="w-full h-10 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs cursor-pointer"
-                      >
-                        {isVerifying ? "Verifying..." : "Confirm Code"}
-                      </Button>
-                    </form>
-                  )}
-
-                  {/* OTP Error */}
-                  {otpError && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 leading-relaxed"
-                    >
-                      {otpError}
-                    </div>
-                  )}
-
-                  {/* Request / Resend OTP */}
-                  <Button
-                    type="button"
-                    variant={otpSent ? "outline" : "default"}
-                    disabled={isSending || resendCooldown > 0}
-                    onClick={handleRequestCode}
-                    className={`w-full h-10 text-xs font-semibold gap-2 rounded-xl cursor-pointer ${!otpSent
-                      ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-                      : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isAvailable
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/20"
+                      : "bg-slate-500/10 text-slate-600 dark:text-slate-400 ring-1 ring-slate-500/20"
                       }`}
                   >
-                    {otpSent ? (
-                      <>
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""
-                            }`}
-                        />
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${isAvailable ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+                        }`}
+                    />
+                    {isAvailable ? "Online" : "Offline"}
+                  </span>
+                </div>
 
-                        {isSending
-                          ? "Sending..."
-                          : resendCooldown > 0
-                            ? `Resend in ${resendCooldown}s`
-                            : "Request New Code"}
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-3.5 h-3.5" />
-
-                        {isSending
-                          ? "Sending Code..."
-                          : "Send Verification Code"}
-                      </>
-                    )}
-                  </Button>
-
-                  {isLocked && (
-                    <p className="text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
-                      Maximum verification attempts reached. Request a new code when the resend cooldown expires.
+                <div className="p-5 flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="profile-availability-switch"
+                      className="text-sm font-semibold text-slate-900 dark:text-slate-100 cursor-pointer select-none block"
+                    >
+                      {isUpdatingAvailability
+                        ? "Updating status..."
+                        : isAvailable
+                          ? "Available for tickets"
+                          : "Currently unavailable"}
+                    </label>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                      {isAvailable
+                        ? "New tickets can be assigned to you."
+                        : "You won't receive new ticket assignments."}
                     </p>
-                  )}
-                </>
-              )}
+                  </div>
+
+                  <Switch
+                    id="profile-availability-switch"
+                    checked={isAvailable}
+                    disabled={isUpdatingAvailability}
+                    onCheckedChange={handleToggleAvailability}
+                    className="shrink-0"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Security & Verification
+                </h3>
+
+                {secondsLeft > 0 && !isVerified && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/60 dark:border-indigo-500/20 text-[11px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    <Clock className="w-3 h-3" />
+                    {formatSeconds(secondsLeft)}
+                  </span>
+                )}
+              </div>
+
+              <div className="p-5 space-y-4">
+                {isVerified ? (
+                  <div className="rounded-xl bg-linear-to-br from-emerald-50 to-teal-50/50 dark:from-emerald-500/10 dark:to-teal-500/5 border border-emerald-200/70 dark:border-emerald-500/20 p-5 text-center space-y-3">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-8 ring-emerald-500/5">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">
+                        Email Verified
+                      </p>
+                      <p className="text-xs text-emerald-700/90 dark:text-emerald-400/80 leading-relaxed">
+                        Your email address ownership is confirmed and your account is fully active.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start gap-3 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 p-3.5 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <p>
+                        Verify{" "}
+                        <span className="font-semibold text-amber-950 dark:text-amber-200 break-all">
+                          {user.email}
+                        </span>{" "}
+                        with a 6-digit code. Codes expire after 5 minutes.
+                      </p>
+                    </div>
+
+                    {otpSent && (
+                      <form
+                        onSubmit={handleVerifyCode}
+                        className="space-y-3 pt-1"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <label
+                              htmlFor="profile-otp"
+                              className="font-medium text-slate-600 dark:text-slate-400"
+                            >
+                              Verification code
+                            </label>
+
+                            {attemptsUsed > 0 && !isLocked && (
+                              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                                {OTP_MAX_ATTEMPTS - attemptsUsed} tries left
+                              </span>
+                            )}
+                          </div>
+
+                          <input
+                            id="profile-otp"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            disabled={
+                              isVerifying || isLocked || secondsLeft <= 0
+                            }
+                            value={otpCode}
+                            onChange={(e) => {
+                              setOtpCode(
+                                e.target.value.replace(/\D/g, "").slice(0, 6),
+                              );
+                              setOtpError("");
+                            }}
+                            placeholder="000000"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-center font-mono text-lg font-semibold tracking-[0.4em] text-slate-900 dark:text-slate-100 outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:opacity-50"
+                          />
+                        </div>
+
+                        <Button
+                          type="submit"
+                          disabled={
+                            isVerifying ||
+                            isLocked ||
+                            secondsLeft <= 0 ||
+                            otpCode.length < 6
+                          }
+                          className="w-full h-10 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs cursor-pointer"
+                        >
+                          {isVerifying ? "Verifying..." : "Confirm Code"}
+                        </Button>
+                      </form>
+                    )}
+
+                    {otpError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 leading-relaxed"
+                      >
+                        {otpError}
+                      </div>
+                    )}
+
+                    <Button
+                      type="button"
+                      variant={otpSent ? "outline" : "default"}
+                      disabled={isSending || resendCooldown > 0}
+                      onClick={handleRequestCode}
+                      className={`w-full h-10 text-xs font-semibold gap-2 rounded-xl cursor-pointer ${!otpSent
+                        ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                        : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        }`}
+                    >
+                      {otpSent ? (
+                        <>
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""
+                              }`}
+                          />
+
+                          {isSending
+                            ? "Sending..."
+                            : resendCooldown > 0
+                              ? `Resend in ${resendCooldown}s`
+                              : "Request New Code"}
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-3.5 h-3.5" />
+
+                          {isSending
+                            ? "Sending Code..."
+                            : "Send Verification Code"}
+                        </>
+                      )}
+                    </Button>
+
+                    {isLocked && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                        Maximum verification attempts reached. Request a new code when the resend cooldown expires.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </aside>
         </div>
