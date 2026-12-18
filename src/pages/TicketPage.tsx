@@ -5,6 +5,7 @@ import type { FilterConfig } from "@/components/custom/Searchbar";
 import Searchbar from "@/components/custom/Searchbar";
 import DashboardCard from "@/components/custom/DashboardCard";
 import DataTable from "@/components/custom/DataTable";
+import { Button } from "@/components/ui/button";
 
 import {
   Ticket,
@@ -26,8 +27,89 @@ import {
   useTicketSummaryQuery,
 } from "@/api/analytics.api";
 
+// ==================== BADGE CONFIGS ====================
+
+interface BadgeConfig {
+  label: string;
+  dot: string;
+  text: string;
+}
+
+const FALLBACK_BADGE = {
+  dot: "bg-muted-foreground",
+  text: "text-muted-foreground",
+};
+
+const PRIORITY_CONFIG: Record<string, BadgeConfig> = {
+  CRITICAL: {
+    label: "Critical",
+    dot: "bg-destructive",
+    text: "font-medium text-destructive",
+  },
+  HIGH: {
+    label: "High",
+    dot: "bg-warning",
+    text: "font-medium text-warning",
+  },
+  MEDIUM: {
+    label: "Medium",
+    dot: "bg-primary",
+    text: "font-medium text-primary",
+  },
+  LOW: {
+    label: "Low",
+    dot: "bg-muted-foreground",
+    text: "text-muted-foreground",
+  },
+};
+
+const STATUS_CONFIG: Record<string, BadgeConfig> = {
+  NEW: {
+    label: "New",
+    dot: "bg-primary",
+    text: "font-medium text-primary",
+  },
+  ASSIGNED: {
+    label: "Assigned",
+    dot: "bg-primary",
+    text: "font-medium text-primary",
+  },
+  INPROCESS: {
+    label: "In Process",
+    dot: "bg-warning",
+    text: "font-medium text-warning",
+  },
+  FORWARDED: {
+    label: "Forwarded",
+    dot: "bg-warning",
+    text: "font-medium text-warning",
+  },
+  ESCALATED: {
+    label: "Escalated",
+    dot: "bg-destructive",
+    text: "font-medium text-destructive",
+  },
+  RESOLVED: {
+    label: "Resolved",
+    dot: "bg-success",
+    text: "font-medium text-success",
+  },
+  COMPLETED: {
+    label: "Completed",
+    dot: "bg-success",
+    text: "font-medium text-success",
+  },
+  CLOSED: {
+    label: "Closed",
+    dot: "bg-muted-foreground",
+    text: "text-muted-foreground",
+  },
+};
+
 const formatNumber = (value: number) =>
   new Intl.NumberFormat().format(value);
+
+// ==================== COMPONENT ====================
 
 export function TicketPage() {
   const navigate = useNavigate();
@@ -48,9 +130,7 @@ export function TicketPage() {
   const agentEnabled = isAgent && hasUser;
   const customerEnabled = isCustomer && hasUser;
 
-  const { data: categoriesResponse } = useCategoriesQuery(
-    { limit: 100 },
-  );
+  const { data: categoriesResponse } = useCategoriesQuery({ limit: 100 });
 
   const categories = useMemo(
     () => categoriesResponse?.items ?? [],
@@ -70,6 +150,7 @@ export function TicketPage() {
     data: performance,
     isLoading: isPerformanceLoading,
     isError: isPerformanceError,
+    refetch: refetchPerformance,
   } = usePerformanceMetricsQuery(
     { dimension_type: "AGENT", dimension_id: user?.id ?? "" },
     agentEnabled,
@@ -80,6 +161,7 @@ export function TicketPage() {
     data: ticketSummary,
     isLoading: isSummaryLoading,
     isError: isSummaryError,
+    refetch: refetchSummary,
   } = useTicketSummaryQuery(
     customerEnabled && user?.id ? { user_id: user.id } : {},
     isAdmin || customerEnabled,
@@ -100,6 +182,7 @@ export function TicketPage() {
     data: response,
     isLoading: isTicketsLoading,
     isError: isTicketsError,
+    refetch: refetchTickets,
   } = useTicketsQuery(
     {
       page,
@@ -115,42 +198,42 @@ export function TicketPage() {
     hasUser,
   );
 
-  const isLoading =
+  // Keep search bar & table mounted during filter/search/page fetches so focus isn't lost.
+  const isInitialLoading =
     !hasUser ||
-    isTicketsLoading ||
-    (isAgent && isPerformanceLoading) ||
-    (isAdmin && isSummaryLoading);
+    (isAgent && isPerformanceLoading && !performance) ||
+    (isAdmin && isSummaryLoading && !ticketSummary);
 
   const hasError =
     isTicketsError ||
     (isAgent && isPerformanceError) ||
     (isAdmin && isSummaryError);
 
-  if (isLoading) {
+  const handleRetry = () => {
+    if (isTicketsError) void refetchTickets();
+    if (isAgent && isPerformanceError) void refetchPerformance();
+    if (isAdmin && isSummaryError) void refetchSummary();
+  };
+
+  if (isInitialLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Loading tickets...
-        </p>
+      <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading tickets...</p>
       </div>
     );
   }
 
   if (hasError) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950">
-        <AlertCircle className="w-8 h-8 text-red-500" />
-        <p className="text-sm text-red-500">
+      <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-background">
+        <AlertCircle className="h-8 w-8 text-destructive" />
+        <p className="text-sm text-destructive">
           Failed to load tickets. Please try again.
         </p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700"
-        >
+        <Button type="button" onClick={handleRetry} className="h-9 px-4">
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
@@ -184,22 +267,22 @@ export function TicketPage() {
   const filters: FilterConfig[] = [
     ...(categories.length > 0
       ? [
-        {
-          key: "category",
-          value: categoryId ?? "",
-          onChange: (val: string) => {
-            setCategoryId(val === "" ? null : val);
-            setPage(1);
+          {
+            key: "category",
+            value: categoryId ?? "",
+            onChange: (val: string) => {
+              setCategoryId(val === "" ? null : val);
+              setPage(1);
+            },
+            options: [
+              { label: "All Categories", value: "" },
+              ...categories.map((cat) => ({
+                label: cat.name,
+                value: cat.id,
+              })),
+            ],
           },
-          options: [
-            { label: "All Categories", value: "" },
-            ...categories.map((cat) => ({
-              label: cat.name,
-              value: cat.id,
-            })),
-          ],
-        },
-      ]
+        ]
       : []),
     {
       key: "status",
@@ -236,18 +319,17 @@ export function TicketPage() {
     {
       header: "Ticket ID",
       accessorKey: "id",
-      className: "font-mono font-medium text-slate-900 dark:text-white",
+      className: "font-mono font-medium text-foreground",
     },
     {
       header: "Title",
       accessorKey: "title",
-      className:
-        "font-medium max-w-xs truncate text-slate-800 dark:text-slate-200",
+      className: "max-w-xs truncate font-medium text-foreground",
     },
     {
       header: "Category",
       cell: (ticket) => (
-        <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
+        <span className="text-xs font-medium text-muted-foreground">
           {categoryNameMap.get(ticket.category_id) ?? ticket.category_id}
         </span>
       ),
@@ -255,34 +337,16 @@ export function TicketPage() {
     {
       header: "Priority",
       cell: (ticket) => {
-        const priorityConfig: Record<string, { dot: string; text: string }> = {
-          CRITICAL: {
-            dot: "bg-red-500",
-            text: "text-red-600 dark:text-red-400 font-medium",
-          },
-          HIGH: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          MEDIUM: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          LOW: {
-            dot: "bg-slate-400",
-            text: "text-slate-600 dark:text-slate-400",
-          },
-        };
-
-        const cfg = priorityConfig[ticket.priority] || {
-          dot: "bg-slate-400",
-          text: "text-slate-600",
-        };
+        const cfg = PRIORITY_CONFIG[ticket.priority];
 
         return (
-          <span className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}>
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-            {ticket.priority}
+          <span
+            className={`inline-flex items-center gap-2 text-xs ${cfg?.text ?? FALLBACK_BADGE.text}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${cfg?.dot ?? FALLBACK_BADGE.dot}`}
+            />
+            {cfg?.label ?? ticket.priority}
           </span>
         );
       },
@@ -290,38 +354,16 @@ export function TicketPage() {
     {
       header: "Status",
       cell: (ticket) => {
-        const statusConfig: Record<string, { dot: string; text: string }> = {
-          INPROCESS: {
-            dot: "bg-amber-500",
-            text: "text-amber-600 dark:text-amber-400 font-medium",
-          },
-          ASSIGNED: {
-            dot: "bg-blue-500",
-            text: "text-blue-600 dark:text-blue-400 font-medium",
-          },
-          RESOLVED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          COMPLETED: {
-            dot: "bg-emerald-500",
-            text: "text-emerald-600 dark:text-emerald-400 font-medium",
-          },
-          CLOSED: {
-            dot: "bg-slate-400",
-            text: "text-slate-500 dark:text-slate-400",
-          },
-        };
-
-        const cfg = statusConfig[ticket.status] || {
-          dot: "bg-slate-400",
-          text: "text-slate-500",
-        };
+        const cfg = STATUS_CONFIG[ticket.status];
 
         return (
-          <span className={`inline-flex items-center gap-2 text-xs ${cfg.text}`}>
-            <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-            {ticket.status}
+          <span
+            className={`inline-flex items-center gap-2 text-xs ${cfg?.text ?? FALLBACK_BADGE.text}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${cfg?.dot ?? FALLBACK_BADGE.dot}`}
+            />
+            {cfg?.label ?? ticket.status}
           </span>
         );
       },
@@ -329,7 +371,7 @@ export function TicketPage() {
     {
       header: "Created Date",
       cell: (ticket) => (
-        <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
+        <span className="font-mono text-xs text-muted-foreground">
           {ticket.created_at
             ? new Date(ticket.created_at).toLocaleDateString()
             : "N/A"}
@@ -339,33 +381,33 @@ export function TicketPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-full space-y-6 bg-background p-6 text-foreground transition-colors lg:p-8">
       {/* Dashboard Cards */}
       {isAgent ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <DashboardCard
             icon={Ticket}
             title="Total Tickets Received"
-            value={totalReceived}
+            value={formatNumber(totalReceived)}
           />
           <DashboardCard
             icon={Clock}
             title="Tickets Acknowledged"
-            value={totalAcknowledged}
+            value={formatNumber(totalAcknowledged)}
           />
           <DashboardCard
             icon={AlertCircle}
             title="Forwarded / Escalated"
-            value={totalEscalatedOrForwarded}
+            value={formatNumber(totalEscalatedOrForwarded)}
           />
           <DashboardCard
             icon={CheckCircle2}
             title="Tickets Resolved"
-            value={totalResolved}
+            value={formatNumber(totalResolved)}
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <DashboardCard
             icon={Ticket}
             title="Total Tickets"
@@ -385,7 +427,7 @@ export function TicketPage() {
       )}
 
       {/* Search and Filters */}
-      <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
+      <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
         <Searchbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
