@@ -17,6 +17,7 @@ import type {
   PerformanceMetricDTO,
   TicketActivityDTO,
 } from "@/types/analytics.type";
+import type { TicketMapResponseDTO } from "@/types/ticket.type";
 
 // --------------------------------------------------
 // Query keys
@@ -295,3 +296,18 @@ export const useTicketActivitiesQuery = (
     queryFn: () => fetchTicketActivities(ticketId, agentId),
     enabled: enabled && Boolean(ticketId) && Boolean(agentId),
   });
+
+// location or heatmap
+
+export const fetchTicketsLocation = async (): Promise<TicketMapResponseDTO> => {
+  const response = await api.get<TicketMapResponseDTO>("/api/v1/analytics/tickets/locations");
+
+  return response.data;
+};
+
+export const useTicketsLocation = () =>
+  useQuery({
+    queryKey: ["ticketsLocation"],
+    queryFn: () => fetchTicketsLocation(),
+  });
+

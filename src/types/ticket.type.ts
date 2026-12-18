@@ -81,3 +81,12 @@ export interface TicketCommentCreateDTO {
   content: string
 }
 
+export interface TicketMapPointDTO {
+  ticket_id: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface TicketMapResponseDTO {
+  points: TicketMapPointDTO[];
+}

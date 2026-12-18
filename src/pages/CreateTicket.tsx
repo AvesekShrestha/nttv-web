@@ -1,4 +1,4 @@
-import { useState, useMemo, type ChangeEvent } from "react";
+import { useState, useMemo, useEffect, useRef, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   UploadCloud,
@@ -18,6 +18,7 @@ import {
   MapContainer,
   TileLayer,
   Marker,
+  useMap,
   useMapEvents,
 } from "react-leaflet";
 
@@ -38,11 +39,26 @@ import type {
 
 // ==================== LEAFLET CONFIG ====================
 
+// Required with Vite/Webpack so the default marker icon resolves correctly.
+delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })
+  ._getIconUrl;
+
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
   iconUrl: markerIcon,
   shadowUrl: markerShadow,
 });
+
+// Tailwind's preflight sets `img { max-width: 100% }` which breaks
+// Leaflet tiles and marker images. This restores Leaflet's expectations.
+const LEAFLET_TAILWIND_FIX = `
+  .leaflet-container .leaflet-tile,
+  .leaflet-container .leaflet-marker-icon,
+  .leaflet-container .leaflet-marker-shadow {
+    max-width: none !important;
+    max-height: none !important;
+  }
+`;
 
 // ==================== TYPES ====================
 
@@ -80,7 +96,7 @@ interface LocationPickerProps {
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
-// Default map center: Kathmandu
+// Fallback map center (Kathmandu) used until geolocation resolves.
 // This does not automatically select a ticket location.
 const DEFAULT_MAP_CENTER: [number, number] = [27.7172, 85.324];
 
@@ -127,6 +143,10 @@ function LocationPicker({
   onLocationSelect,
   location,
 }: LocationPickerProps) {
+  const map = useMap();
+  const requestedRef = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
   useMapEvents({
     click(event) {
       onLocationSelect({
@@ -135,6 +155,42 @@ function LocationPicker({
       });
     },
   });
+
+  const locateUser = () => {
+    if (!("geolocation" in navigator)) {
+      console.warn("Geolocation is not supported by this browser.");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+
+        onLocationSelect({ latitude, longitude });
+        map.setView([latitude, longitude], 16);
+      },
+      (error) => {
+        console.warn("Geolocation failed:", error.message);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  };
+
+  // Auto-detect the current location once, only if none is selected yet.
+  useEffect(() => {
+    if (location || requestedRef.current) return;
+
+    requestedRef.current = true;
+    locateUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Prevent clicks on the button from also placing a marker on the map.
+  useEffect(() => {
+    if (buttonRef.current) {
+      L.DomEvent.disableClickPropagation(buttonRef.current);
+    }
+  }, []);
 
   const handleMarkerDrag = (event: L.DragEndEvent) => {
     const marker = event.target as L.Marker;
@@ -146,15 +202,29 @@ function LocationPicker({
     });
   };
 
-  return location ? (
-    <Marker
-      position={[location.latitude, location.longitude]}
-      draggable
-      eventHandlers={{
-        dragend: handleMarkerDrag,
-      }}
-    />
-  ) : null;
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={locateUser}
+        className="absolute top-2 right-2 z-[1000] flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow border border-slate-200 dark:border-slate-700 cursor-pointer"
+      >
+        <LocateFixed className="w-3.5 h-3.5" />
+        Use my location
+      </button>
+
+      {location && (
+        <Marker
+          position={[location.latitude, location.longitude]}
+          draggable
+          eventHandlers={{
+            dragend: handleMarkerDrag,
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 // ==================== MAIN COMPONENT ====================
@@ -372,6 +442,7 @@ export function CreateTicketPage() {
 
   return (
     <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
+      <style>{LEAFLET_TAILWIND_FIX}</style>
 
       {/* HEADER */}
 
@@ -414,8 +485,8 @@ export function CreateTicketPage() {
                       disabled={!isDone}
                       onClick={() => isDone && setCurrentStep(s.id)}
                       className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${isDone
-                          ? "cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
-                          : "cursor-default"
+                        ? "cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
+                        : "cursor-default"
                         } ${isActive
                           ? "bg-white dark:bg-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-800"
                           : ""
@@ -423,10 +494,10 @@ export function CreateTicketPage() {
                     >
                       <span
                         className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${isDone
-                            ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                            : isActive
-                              ? "bg-blue-600 text-white"
-                              : "bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                          : isActive
+                            ? "bg-blue-600 text-white"
+                            : "bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
                           }`}
                       >
                         {isDone ? (
@@ -576,8 +647,8 @@ export function CreateTicketPage() {
                                   }))
                                 }
                                 className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${isSelected
-                                    ? "border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60"
-                                    : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700"
+                                  ? "border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60"
+                                  : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700"
                                   }`}
                               >
                                 <div className="min-w-0">
@@ -598,8 +669,8 @@ export function CreateTicketPage() {
 
                                 <span
                                   className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${isSelected
-                                      ? "border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200"
-                                      : "border-slate-300 dark:border-slate-700"
+                                    ? "border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200"
+                                    : "border-slate-300 dark:border-slate-700"
                                     }`}
                                 >
                                   {isSelected && (
@@ -694,7 +765,7 @@ export function CreateTicketPage() {
                             </label>
 
                             <p className="text-[11px] text-slate-400 mt-0.5">
-                              Click on the map to select the issue location.
+                              Your current location is detected automatically. Click the map or drag the marker to adjust.
                             </p>
                           </div>
 
@@ -1021,4 +1092,3 @@ export function CreateTicketPage() {
 }
 
 export default CreateTicketPage;
-
