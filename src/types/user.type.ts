@@ -32,3 +32,11 @@ export interface UserQueryDTO {
 export interface ChangeAvailabilityDTO {
   available: boolean;
 }
+
+export interface UserSummary {
+  total_user: number
+  total_admin: number
+  total_agent: number
+  total_customer: number
+
+}

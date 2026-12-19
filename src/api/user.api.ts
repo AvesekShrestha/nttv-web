@@ -16,6 +16,7 @@ import type {
   CreateStaffDTO,
   UserQueryDTO,
   ChangeAvailabilityDTO,
+  UserSummary,
 } from "@/types/user.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 import type { AuthUser } from "@/types/auth.type";
@@ -48,31 +49,6 @@ export const useUsersQuery = (query: UserQueryDTO) => {
   });
 };
 
-export const useUserStatsQuery = () => {
-  const totalQuery = useUsersQuery({ page: 1, limit: 1 });
-  const activeQuery = useUsersQuery({
-    page: 1,
-    limit: 1,
-    is_active: true,
-  });
-  const agentsQuery = useUsersQuery({
-    page: 1,
-    limit: 1,
-    role: "AGENT",
-  });
-  const adminsQuery = useUsersQuery({
-    page: 1,
-    limit: 1,
-    role: "ADMIN",
-  });
-
-  return {
-    totalUsers: totalQuery.data?.total ?? 0,
-    activeUsers: activeQuery.data?.total ?? 0,
-    agentsCount: agentsQuery.data?.total ?? 0,
-    adminsCount: adminsQuery.data?.total ?? 0,
-  };
-};
 
 export const fetchUserById = async (
   id: string,
@@ -88,6 +64,20 @@ export const useUserDetailQuery = (id: string) => {
     enabled: !!id,
   });
 };
+
+export const fetchUsersSummary = async (): Promise<UserSummary> => {
+  const response = await api.get<UserSummary>(`/api/v1/user/summary`);
+  return response.data;
+};
+
+export const useUsersSummary = () => {
+  return useQuery({
+    queryKey: ["users", "summary"],
+    queryFn: () => fetchUsersSummary(),
+  });
+};
+
+
 
 export const useUsersByIdsQuery = (userIds: string[]) => {
   const uniqueIds = useMemo(
@@ -158,6 +148,12 @@ export const useCreateStaffMutation = () => {
 
       queryClient.invalidateQueries({
         queryKey: ["users", "list"],
+
+      });
+
+      // Refresh users summary
+      queryClient.invalidateQueries({
+        queryKey: ["users", "summary"],
       });
     },
 

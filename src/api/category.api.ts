@@ -14,6 +14,7 @@ import type {
   CategoryCreateDTO,
   CategoryUpdateDTO,
   CategoryQueryDTO,
+  CategorySummary,
 } from "@/types/category.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 
@@ -87,6 +88,11 @@ export const useCreateCategoryMutation = () => {
       queryClient.invalidateQueries({
         queryKey: ["categories"],
       });
+
+      queryClient.invalidateQueries({
+        queryKey: ["category", "summary"],
+      });
+
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
@@ -154,6 +160,11 @@ export const useDeleteCategoryMutation = () => {
       queryClient.invalidateQueries({
         queryKey: ["categories"],
       });
+
+      queryClient.invalidateQueries({
+        queryKey: ["category", "summary"],
+      });
+
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
@@ -163,3 +174,16 @@ export const useDeleteCategoryMutation = () => {
     },
   });
 };
+
+export const fetchCategorySummary = async (): Promise<CategorySummary> => {
+  const response = await api.get<CategorySummary>(`/api/v1/category/summary`);
+  return response.data;
+};
+
+export const useCategorySummary = () => {
+  return useQuery({
+    queryKey: ["category", "summary"],
+    queryFn: () => fetchCategorySummary(),
+  });
+};
+

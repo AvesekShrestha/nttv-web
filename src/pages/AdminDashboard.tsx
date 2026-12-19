@@ -293,7 +293,6 @@ const AdminDashboard = () => {
             </div>
           ) : !ticketsLocation?.points?.length ? (
             <div className="h-80 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
-              <Ticket className="h-8 w-8 opacity-50" />
               <p className="text-sm">
                 No ticket location data available.
               </p>
@@ -372,10 +371,10 @@ const AdminDashboard = () => {
                           {agent.rank <= 3 ? (
                             <Trophy
                               className={`h-4 w-4 ${agent.rank === 1
-                                  ? 'text-warning'
-                                  : agent.rank === 2
-                                    ? 'text-muted-foreground'
-                                    : 'text-warning/70'
+                                ? 'text-warning'
+                                : agent.rank === 2
+                                  ? 'text-muted-foreground'
+                                  : 'text-warning/70'
                                 }`}
                             />
                           ) : (

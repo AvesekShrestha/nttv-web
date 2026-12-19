@@ -335,6 +335,9 @@ export const useAcknowledgeTicketMutation = () => {
           queryKey: analyticsKeys.all,
           refetchType: "all",
         }),
+        queryClient.invalidateQueries({
+          queryKey: ["analytics", "performance"],
+        })
       ]);
     },
 

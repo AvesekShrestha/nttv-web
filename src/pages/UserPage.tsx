@@ -5,10 +5,17 @@ import Searchbar from "@/components/custom/Searchbar";
 import DashboardCard from "@/components/custom/DashboardCard";
 import DataTable from "@/components/custom/DataTable";
 import { Button } from "@/components/ui/button";
-import { Users, ShieldCheck, Headphones, CheckCircle2, Layers, UserPlus } from "lucide-react";
+import {
+  Users,
+  ShieldCheck,
+  Headphones,
+  Layers,
+  UserPlus,
+} from "lucide-react";
+
 import type { Column } from "@/types/table.type";
 import type { UserResponseDTO, UserQueryDTO } from "@/types/user.type";
-import { useUsersQuery, useUserStatsQuery } from "@/api/user.api";
+import { useUsersQuery, useUsersSummary } from "@/api/user.api";
 
 export function UserPage() {
   const navigate = useNavigate();
@@ -30,11 +37,20 @@ export function UserPage() {
     search: searchQuery || undefined,
   };
 
-  const { data: response, isLoading } = useUsersQuery(queryParams);
-  const { totalUsers, activeUsers, agentsCount, adminsCount } = useUserStatsQuery();
+  const {
+    data: response,
+    isLoading,
+  } = useUsersQuery(queryParams);
 
-  const users = response?.items || [];
-  const totalCount = response?.total || 0;
+  const {
+    data: usersSummary,
+    isLoading: usersSummaryLoading,
+    isError: usersSummaryError,
+  } = useUsersSummary();
+
+  const users = response?.items ?? [];
+
+  const totalCount = response?.total ?? 0;
 
   const filters: FilterConfig[] = [
     {
@@ -131,16 +147,14 @@ export function UserPage() {
       header: "Status",
       cell: (user) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${
-            user.is_active
+          className={`inline-flex items-center gap-2 text-xs font-medium ${user.is_active
               ? "text-emerald-600 dark:text-emerald-400"
               : "text-slate-500 dark:text-slate-400"
-          }`}
+            }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${
-              user.is_active ? "bg-emerald-500" : "bg-slate-400"
-            }`}
+            className={`w-2 h-2 rounded-full ${user.is_active ? "bg-emerald-500" : "bg-slate-400"
+              }`}
           />
           {user.is_active ? "Active" : "Inactive"}
         </span>
@@ -150,7 +164,9 @@ export function UserPage() {
       header: "Created Date",
       cell: (user) => (
         <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">
-          {user.created_at ? new Date(user.created_at).toLocaleDateString() : "N/A"}
+          {user.created_at
+            ? new Date(user.created_at).toLocaleDateString()
+            : "N/A"}
         </span>
       ),
     },
@@ -159,7 +175,10 @@ export function UserPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-        <h1 className="text-2xl font-bold tracking-tight">Users Management</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Users Management
+        </h1>
+
         <Button
           onClick={() => navigate("/dashboard/users/new")}
           className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm cursor-pointer w-fit"
@@ -169,13 +188,38 @@ export function UserPage() {
         </Button>
       </div>
 
-      {/* Global Metric Cards */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <DashboardCard icon={Users} title="Total Users" value={totalUsers} />
-        <DashboardCard icon={CheckCircle2} title="Active Users" value={activeUsers} />
-        <DashboardCard icon={Headphones} title="Agents" value={agentsCount} />
-        <DashboardCard icon={ShieldCheck} title="Admins" value={adminsCount} />
+        <DashboardCard
+          icon={Users}
+          title="Total Users"
+          value={usersSummaryLoading ? "..." : usersSummary?.total_user ?? 0}
+        />
+
+        <DashboardCard
+          icon={Headphones}
+          title="Agents"
+          value={usersSummaryLoading ? "..." : usersSummary?.total_agent ?? 0}
+        />
+
+        <DashboardCard
+          icon={ShieldCheck}
+          title="Admins"
+          value={usersSummaryLoading ? "..." : usersSummary?.total_admin ?? 0}
+        />
+
+        <DashboardCard
+          icon={Users}
+          title="Customers"
+          value={usersSummaryLoading ? "..." : usersSummary?.total_customer ?? 0}
+        />
       </div>
+
+      {usersSummaryError && (
+        <p className="text-sm text-red-500">
+          Unable to load user summary.
+        </p>
+      )}
 
       {/* Search & Filter Bar */}
       <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">

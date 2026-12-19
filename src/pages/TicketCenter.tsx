@@ -18,10 +18,12 @@ import type { TicketResponseDTO } from "@/types/ticket.type";
 
 import { useTicketsQuery } from "@/api/ticket.api";
 import { useCategoriesQuery } from "@/api/category.api";
+
 import {
   usePerformanceMetricsQuery,
   useTicketSummaryQuery,
 } from "@/api/analytics.api";
+
 import { useAuthStore } from "@/store/auth.store";
 import { getPriorityStyle, getStatusStyle } from "@/lib/ticket.style";
 
@@ -43,11 +45,15 @@ export function TicketCenter() {
   const limit = 10;
 
   // ----------------------------------------
-  // User role
+  // User Role
   // ----------------------------------------
   const normalizedRole = user?.role?.toUpperCase() || "";
+
   const isAgent = normalizedRole === "AGENT";
   const isAdmin = normalizedRole === "ADMIN";
+
+  const hasUser = Boolean(user?.id);
+
   const scopedUserId = !isAdmin ? user?.id : undefined;
 
   // ----------------------------------------
@@ -65,15 +71,19 @@ export function TicketCenter() {
 
   const categoryNameMap = useMemo(() => {
     const map: Record<string, string> = {};
-    categories.forEach((c) => {
-      map[c.id] = c.name;
+
+    categories.forEach((category) => {
+      map[category.id] = category.name;
     });
+
     return map;
   }, [categories]);
 
   // ----------------------------------------
-  // Analytics (Escalation & Admin Summary)
+  // Analytics
   // ----------------------------------------
+
+  // Agent Performance Metrics
   const {
     data: performance,
     isLoading: isPerformanceLoading,
@@ -82,65 +92,78 @@ export function TicketCenter() {
       dimension_type: "AGENT",
       dimension_id: user?.id ?? "",
     },
-    isAgent && Boolean(user?.id),
+    isAgent && hasUser,
   );
 
+  // Admin Ticket Summary
   const {
     data: adminSummary,
     isLoading: isAdminSummaryLoading,
-  } = useTicketSummaryQuery({}, isAdmin);
+  } = useTicketSummaryQuery(
+    {},
+    isAdmin,
+  );
 
   // ----------------------------------------
-  // Live Accurate Ticket Counts (backup role)
+  // Live Accurate Ticket Counts (Backup Role)
   // ----------------------------------------
-  const { data: allTicketsMeta, isLoading: isAllMetaLoading } = useTicketsQuery(
+  const {
+    data: allTicketsMeta,
+    isLoading: isAllMetaLoading,
+  } = useTicketsQuery(
     {
       page: 1,
       limit: 1,
       assignment_role: ASSIGNMENT_ROLE,
       user_id: scopedUserId,
     },
-    Boolean(user?.id),
+    hasUser,
   );
 
-  const { data: inProcessMeta, isLoading: isInProcessMetaLoading } =
-    useTicketsQuery(
-      {
-        page: 1,
-        limit: 1,
-        status: "INPROCESS",
-        assignment_role: ASSIGNMENT_ROLE,
-        user_id: scopedUserId,
-      },
-      Boolean(user?.id),
-    );
+  const {
+    data: inProcessMeta,
+    isLoading: isInProcessMetaLoading,
+  } = useTicketsQuery(
+    {
+      page: 1,
+      limit: 1,
+      status: "INPROCESS",
+      assignment_role: ASSIGNMENT_ROLE,
+      user_id: scopedUserId,
+    },
+    hasUser,
+  );
 
-  const { data: completedMeta, isLoading: isCompletedMetaLoading } =
-    useTicketsQuery(
-      {
-        page: 1,
-        limit: 1,
-        status: "COMPLETED",
-        assignment_role: ASSIGNMENT_ROLE,
-        user_id: scopedUserId,
-      },
-      Boolean(user?.id),
-    );
+  const {
+    data: completedMeta,
+    isLoading: isCompletedMetaLoading,
+  } = useTicketsQuery(
+    {
+      page: 1,
+      limit: 1,
+      status: "COMPLETED",
+      assignment_role: ASSIGNMENT_ROLE,
+      user_id: scopedUserId,
+    },
+    hasUser,
+  );
 
-  const { data: resolvedMeta, isLoading: isResolvedMetaLoading } =
-    useTicketsQuery(
-      {
-        page: 1,
-        limit: 1,
-        status: "RESOLVED",
-        assignment_role: ASSIGNMENT_ROLE,
-        user_id: scopedUserId,
-      },
-      Boolean(user?.id),
-    );
+  const {
+    data: resolvedMeta,
+    isLoading: isResolvedMetaLoading,
+  } = useTicketsQuery(
+    {
+      page: 1,
+      limit: 1,
+      status: "RESOLVED",
+      assignment_role: ASSIGNMENT_ROLE,
+      user_id: scopedUserId,
+    },
+    hasUser,
+  );
 
   // ----------------------------------------
-  // Paginated Table Tickets (backup role)
+  // Paginated Table Tickets (Backup Role)
   // ----------------------------------------
   const {
     data: response,
@@ -156,34 +179,50 @@ export function TicketCenter() {
       user_id: scopedUserId,
       search: searchQuery || undefined,
     },
-    Boolean(user?.id),
+    hasUser,
   );
 
   const tickets = response?.items ?? [];
   const totalCount = response?.total ?? 0;
 
   // ----------------------------------------
-  // Accurate KPI Values
+  // Dashboard KPI Values
   // ----------------------------------------
+
+  // Agent Performance Metrics
+  const agentPerf =
+    performance?.dimension_type === "AGENT"
+      ? performance
+      : undefined;
+
+  const totalReceived = agentPerf?.tickets_received ?? 0;
+
+  const totalAcknowledged =
+    agentPerf?.tickets_acknowledged ?? 0;
+
+  const totalEscalatedOrForwarded =
+    (agentPerf?.tickets_escalated ?? 0) +
+    (agentPerf?.tickets_forwarded ?? 0);
+
+  const totalResolved = agentPerf?.tickets_resolved ?? 0;
+
+  // Admin Analytics Metrics
+  const totalTickets = adminSummary?.total_tickets ?? 0;
+
+  const resolvedCount = adminSummary?.resolved_tickets ?? 0;
+
+  const unresolvedCount = adminSummary?.unresolved_tickets ?? 0;
+
+  // Backup Role Live Metrics
   const liveTotal = allTicketsMeta?.total ?? 0;
+
   const liveInProcess = inProcessMeta?.total ?? 0;
+
   const liveCompleted =
-    (completedMeta?.total ?? 0) + (resolvedMeta?.total ?? 0);
+    (completedMeta?.total ?? 0) +
+    (resolvedMeta?.total ?? 0);
+
   const liveAcknowledged = liveInProcess + liveCompleted;
-
-  const totalTickets = isAdmin
-    ? Math.max(adminSummary?.total_tickets ?? 0, liveTotal)
-    : liveTotal;
-
-  const acknowledgedCount = liveAcknowledged;
-
-  const escalatedCount = isAgent
-    ? performance?.tickets_escalated ?? 0
-    : 0;
-
-  const resolvedCount = isAdmin
-    ? Math.max(adminSummary?.resolved_tickets ?? 0, liveCompleted)
-    : liveCompleted;
 
   // ----------------------------------------
   // Filters
@@ -201,9 +240,9 @@ export function TicketCenter() {
           label: "All Categories",
           value: "",
         },
-        ...categories.map((cat) => ({
-          label: cat.name,
-          value: cat.id,
+        ...categories.map((category) => ({
+          label: category.name,
+          value: category.id,
         })),
       ],
     },
@@ -253,7 +292,7 @@ export function TicketCenter() {
   };
 
   // ----------------------------------------
-  // Table columns
+  // Table Columns
   // ----------------------------------------
   const columns: Column<TicketResponseDTO>[] = [
     {
@@ -313,9 +352,10 @@ export function TicketCenter() {
   ];
 
   // ----------------------------------------
-  // Loading state
+  // Loading State
   // ----------------------------------------
   const isLoading =
+    !hasUser ||
     isTicketsLoading ||
     isAllMetaLoading ||
     isInProcessMetaLoading ||
@@ -329,34 +369,77 @@ export function TicketCenter() {
   // ----------------------------------------
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Dashboard cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <DashboardCard
-          icon={Ticket}
-          title="Total Tickets"
-          value={totalTickets}
-        />
 
-        <DashboardCard
-          icon={Clock}
-          title="Acknowledged"
-          value={acknowledgedCount}
-        />
+      {/* Dashboard Cards */}
+      {isAgent ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <DashboardCard
+            icon={Ticket}
+            title="Total Tickets Received"
+            value={totalReceived}
+          />
 
-        <DashboardCard
-          icon={AlertCircle}
-          title="Escalated"
-          value={escalatedCount}
-        />
+          <DashboardCard
+            icon={Clock}
+            title="Tickets Acknowledged"
+            value={totalAcknowledged}
+          />
 
-        <DashboardCard
-          icon={CheckCircle2}
-          title="Resolved"
-          value={resolvedCount}
-        />
-      </div>
+          <DashboardCard
+            icon={AlertCircle}
+            title="Forwarded / Escalated"
+            value={totalEscalatedOrForwarded}
+          />
 
-      {/* Search and filters */}
+          <DashboardCard
+            icon={CheckCircle2}
+            title="Tickets Resolved"
+            value={totalResolved}
+          />
+        </div>
+      ) : isAdmin ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <DashboardCard
+            icon={Ticket}
+            title="Total Tickets"
+            value={totalTickets}
+          />
+
+          <DashboardCard
+            icon={CheckCircle2}
+            title="Resolved Tickets"
+            value={resolvedCount}
+          />
+
+          <DashboardCard
+            icon={Clock}
+            title="Unresolved Tickets"
+            value={unresolvedCount}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <DashboardCard
+            icon={Ticket}
+            title="Total Tickets"
+            value={liveTotal}
+          />
+
+          <DashboardCard
+            icon={Clock}
+            title="Acknowledged"
+            value={liveAcknowledged}
+          />
+
+          <DashboardCard
+            icon={CheckCircle2}
+            title="Resolved"
+            value={liveCompleted}
+          />
+        </div>
+      )}
+
+      {/* Search and Filters */}
       <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-xl">
         <Searchbar
           searchQuery={searchQuery}
@@ -369,7 +452,7 @@ export function TicketCenter() {
         />
       </div>
 
-      {/* Tickets table */}
+      {/* Tickets Table */}
       <DataTable<TicketResponseDTO>
         columns={columns}
         data={tickets}
