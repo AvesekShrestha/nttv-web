@@ -24,7 +24,17 @@ import { useUsersQuery } from "@/api/user.api";
 import { useCategoryDetailQuery } from "@/api/category.api";
 import { PageHeader } from "@/components/custom/PageHeader";
 import { Button } from "@/components/ui/button";
-import type { TeamLevel, TeamUpdateDTO } from "@/types/team.type";
+import type {
+  TeamDetailResponseDTO,
+  TeamLevel,
+  TeamMemberResponseDTO,
+  TeamResponseDTO,
+  TeamUpdateDTO,
+} from "@/types/team.type";
+
+type TeamListEntry = TeamResponseDTO & {
+  members?: TeamMemberResponseDTO[];
+};
 
 export function TeamDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,7 +61,11 @@ export function TeamDetailPage() {
     data: team,
     isLoading: isTeamLoading,
     isError: isTeamError,
-  } = useTeamDetailQuery(id || "");
+  } = useTeamDetailQuery(id || "") as {
+    data: TeamDetailResponseDTO | undefined;
+    isLoading: boolean;
+    isError: boolean;
+  };
 
   const assignedMembers = team?.members ?? [];
 
@@ -145,7 +159,7 @@ export function TeamDetailPage() {
     try {
       await removeMemberMutation.mutateAsync({
         teamId: id,
-        memberId: memberId,
+        memberId,
       });
     } catch {
       // Toast notifications are handled by the API layer.
@@ -490,7 +504,6 @@ export function TeamDetailPage() {
         </div>
       </div>
 
-      {/* Edit Team Modal */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-card text-card-foreground border border-border rounded-xl shadow-2xl">
@@ -598,7 +611,6 @@ export function TeamDetailPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
       {isDeleteOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-card text-card-foreground border border-border rounded-xl shadow-2xl p-4 sm:p-5 space-y-4">
@@ -648,3 +660,4 @@ export function TeamDetailPage() {
 }
 
 export default TeamDetailPage;
+
