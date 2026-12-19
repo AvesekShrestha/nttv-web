@@ -1,6 +1,4 @@
-"use client";
-
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import {
   MessageSquare,
   Send,
@@ -35,24 +33,24 @@ function TicketCommentItem({
 
   return (
     <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+      <div className="w-7 h-7 rounded-lg bg-muted text-foreground text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
         {initials}
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+          <span className="text-xs font-semibold text-foreground truncate">
             {authorLabel}
           </span>
 
           {createdAt && (
-            <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
+            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
               {formatDateTime(createdAt)}
             </span>
           )}
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-400 whitespace-pre-wrap wrap-break-word leading-relaxed">
+        <p className="text-xs text-muted-foreground whitespace-pre-wrap wrap-break-word leading-relaxed">
           {content}
         </p>
       </div>
@@ -86,11 +84,11 @@ export function TicketComments({
     canComment ??
     Boolean(
       currentUser?.id &&
-      responsibleUserId &&
-      currentUser.id === responsibleUserId,
+        responsibleUserId &&
+        currentUser.id === responsibleUserId,
     );
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = content.trim();
     if (!trimmed || createCommentMutation.isPending) return;
@@ -106,17 +104,17 @@ export function TicketComments({
   };
 
   return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
+    <section className="bg-card text-card-foreground border border-border rounded-xl shadow-xs divide-y divide-border">
       {/* Header */}
       <div className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <MessageSquare className="w-4 h-4 text-indigo-500 shrink-0" />
-          <h2 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+          <MessageSquare className="w-4 h-4 text-primary shrink-0" />
+          <h2 className="text-[13px] font-semibold text-foreground">
             Comments
           </h2>
         </div>
 
-        <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
+        <span className="text-xs font-mono text-muted-foreground">
           {comments.length} {comments.length === 1 ? "comment" : "comments"}
         </span>
       </div>
@@ -124,21 +122,21 @@ export function TicketComments({
       {/* Comment List */}
       <div className="p-4 sm:p-6">
         {isLoading ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
+          <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
             Loading comments...
           </div>
         ) : isError ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+          <div className="py-6 flex items-center justify-center gap-2 text-xs text-destructive">
             <AlertCircle className="w-4 h-4 shrink-0" />
             Failed to load comments.
           </div>
         ) : comments.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+          <p className="py-6 text-center text-xs text-muted-foreground">
             No comments on this ticket yet.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="divide-y divide-border">
             {comments.map((comment) => (
               <TicketCommentItem
                 key={comment.id}
@@ -159,14 +157,14 @@ export function TicketComments({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Write a comment on this ticket..."
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors resize-none"
+            className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-colors resize-none"
           />
 
           <div className="flex justify-end">
             <Button
               type="submit"
               disabled={!content.trim() || createCommentMutation.isPending}
-              className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-8.5 px-3.5 rounded-lg shadow-xs cursor-pointer"
+              className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-8.5 px-3.5 rounded-lg shadow-xs"
             >
               <Send className="w-3.5 h-3.5" />
               {createCommentMutation.isPending ? "Posting..." : "Post Comment"}
@@ -177,5 +175,3 @@ export function TicketComments({
     </section>
   );
 }
-
-

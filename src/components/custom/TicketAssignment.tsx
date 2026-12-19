@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 import {
   UserCheck,
@@ -48,14 +46,14 @@ function SlaItem({
       : countdown?.label ?? "—";
 
   const valueColor = isCompleted
-    ? "text-emerald-600 dark:text-emerald-400"
+    ? "text-success"
     : isBreached
-      ? "text-rose-600 dark:text-rose-400"
-      : "text-slate-700 dark:text-slate-300";
+      ? "text-destructive"
+      : "text-foreground";
 
   return (
     <div className="flex items-center justify-between gap-3 text-xs">
-      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span className={`font-mono font-medium shrink-0 ${valueColor}`}>
         {value}
       </span>
@@ -95,8 +93,8 @@ export function TicketAssignment({
 
   if (!assignmentId) {
     return (
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs p-4 sm:p-5">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+      <section className="bg-card text-card-foreground border border-border rounded-xl shadow-xs p-4 sm:p-5">
+        <p className="text-xs text-muted-foreground">
           No active assignment for this ticket.
         </p>
       </section>
@@ -105,8 +103,8 @@ export function TicketAssignment({
 
   if (isLoading) {
     return (
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs p-4 sm:p-5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
+      <section className="bg-card text-card-foreground border border-border rounded-xl shadow-xs p-4 sm:p-5 flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
         Loading assignment...
       </section>
     );
@@ -114,7 +112,7 @@ export function TicketAssignment({
 
   if (isError || !assignment) {
     return (
-      <section className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-xl shadow-xs p-4 sm:p-5 flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+      <section className="bg-card border border-destructive/20 rounded-xl shadow-xs p-4 sm:p-5 flex items-center gap-2 text-xs text-destructive">
         <AlertCircle className="w-4 h-4 shrink-0" />
         Failed to load assignment.
       </section>
@@ -130,12 +128,12 @@ export function TicketAssignment({
     : "Unassigned";
 
   return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80">
+    <section className="bg-card text-card-foreground border border-border rounded-xl shadow-xs divide-y divide-border">
       {/* Header with status on the right */}
       <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <UserCheck className="w-4 h-4 text-indigo-500 shrink-0" />
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <UserCheck className="w-4 h-4 text-primary shrink-0" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Assignment
           </h3>
         </div>
@@ -152,15 +150,15 @@ export function TicketAssignment({
       {/* Agent & Team */}
       <div className="p-4 sm:p-5 space-y-2.5 text-xs">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-slate-500 dark:text-slate-400">Responsible Agent</span>
-          <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+          <span className="text-muted-foreground">Responsible Agent</span>
+          <span className="font-medium text-foreground truncate">
             {agentLabel}
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span className="text-slate-500 dark:text-slate-400">Responsible Team</span>
-          <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+          <span className="text-muted-foreground">Responsible Team</span>
+          <span className="font-medium text-foreground truncate">
             {teamLabel}
           </span>
         </div>
@@ -189,4 +187,3 @@ export function TicketAssignment({
     </section>
   );
 }
-

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { MapPin } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -24,10 +25,18 @@ export const TicketLocationMap = ({
 }: TicketLocationMapProps) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
 
+  const hasValidCoords =
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180;
+
   useEffect(() => {
     const container = mapContainerRef.current;
 
-    if (!container) return;
+    if (!container || !hasValidCoords) return;
 
     const map = L.map(container, {
       center: [latitude, longitude],
@@ -57,29 +66,25 @@ export const TicketLocationMap = ({
     return () => {
       map.remove();
     };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, hasValidCoords]);
 
-  if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    latitude < -90 ||
-    latitude > 90 ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
+  if (!hasValidCoords) {
     return null;
   }
 
   return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Ticket Location
-        </h2>
+    <section className="bg-card text-card-foreground border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border flex items-start gap-2.5">
+        <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+        <div>
+          <h2 className="text-[13px] font-semibold text-foreground">
+            Ticket Location
+          </h2>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Reported geographical location of this ticket.
-        </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Reported geographical location of this ticket.
+          </p>
+        </div>
       </div>
 
       <div
@@ -89,4 +94,3 @@ export const TicketLocationMap = ({
     </section>
   );
 };
-
