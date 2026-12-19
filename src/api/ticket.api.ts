@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
 import { api } from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { analyticsKeys } from "@/api/analytics.api";
 
 import type { ApiErrorResponse } from "@/types/error.response.type";
@@ -239,6 +240,7 @@ export const useTicketDetailQuery = (id: string) => {
     enabled: !!id,
   });
 };
+
 export const useTicketAssignmentsQuery = (ticketId: string) => {
   return useQuery({
     queryKey: ["ticket-assignments", ticketId],
@@ -278,9 +280,7 @@ export const useCreateTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to create ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to create ticket"));
     },
   });
 };
@@ -291,8 +291,12 @@ export const useDeleteTicketMutation = () => {
   return useMutation({
     mutationFn: (id: string) => deleteTicket(id),
 
-    onSuccess: async () => {
+    onSuccess: async (_, id) => {
       toast.success("Ticket deleted");
+
+      queryClient.removeQueries({ queryKey: ["ticket-detail", id] });
+      queryClient.removeQueries({ queryKey: ["ticket-comments", id] });
+      queryClient.removeQueries({ queryKey: ["ticket-assignments", id] });
 
       await Promise.all([
         queryClient.invalidateQueries({
@@ -307,9 +311,7 @@ export const useDeleteTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to delete ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to delete ticket"));
     },
   });
 };
@@ -325,7 +327,7 @@ export const useAcknowledgeTicketMutation = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["ticket", id],
+          queryKey: ["ticket-detail", id],
         }),
         queryClient.invalidateQueries({
           queryKey: ["tickets"],
@@ -339,9 +341,7 @@ export const useAcknowledgeTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to acknowledge ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to acknowledge ticket"));
     },
   });
 };
@@ -357,7 +357,7 @@ export const useCompleteTicketMutation = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["ticket", id],
+          queryKey: ["ticket-detail", id],
         }),
         queryClient.invalidateQueries({
           queryKey: ["tickets"],
@@ -371,9 +371,7 @@ export const useCompleteTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to complete ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to complete ticket"));
     },
   });
 };
@@ -395,7 +393,7 @@ export const useForwardTicketMutation = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["ticket", id],
+          queryKey: ["ticket-detail", id],
         }),
         queryClient.invalidateQueries({
           queryKey: ["ticket-assignments", id],
@@ -412,9 +410,7 @@ export const useForwardTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to forward ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to forward ticket"));
     },
   });
 };
@@ -436,7 +432,7 @@ export const useEscalateTicketMutation = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["ticket", id],
+          queryKey: ["ticket-detail", id],
         }),
         queryClient.invalidateQueries({
           queryKey: ["ticket-assignments", id],
@@ -453,9 +449,7 @@ export const useEscalateTicketMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to escalate ticket",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to escalate ticket"));
     },
   });
 };
@@ -478,10 +472,7 @@ export const useCreateTicketCommentMutation = (ticket_id: string) => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        err.response?.data?.message ?? "Failed to add comment",
-      );
+      toast.error(getApiErrorMessage(err, "Failed to add comment"));
     },
   });
 };
-

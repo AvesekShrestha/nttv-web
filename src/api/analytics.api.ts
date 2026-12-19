@@ -46,6 +46,9 @@ export const analyticsKeys = {
   ticketDistribution: (query: TicketDistributionQueryDTO) =>
     [...analyticsKeys.all, "ticket-distribution", query] as const,
 
+  ticketLocations: () =>
+    [...analyticsKeys.all, "ticket-locations"] as const,
+
   ticketDuration: (ticketId: string) =>
     [...analyticsKeys.all, "ticket-duration", ticketId] as const,
 
@@ -64,7 +67,7 @@ export const analyticsKeys = {
 // --------------------------------------------------
 
 /**
-- GET /leaderboard
+ * GET /leaderboard
  */
 export const fetchLeaderboard = async (
   query: LeaderboardQueryDTO,
@@ -77,7 +80,7 @@ export const fetchLeaderboard = async (
 };
 
 /**
-- GET /agent-scores
+ * GET /agent-scores
  */
 export const fetchAllAgentScores = async (
   query: AgentScoreHistoryQueryDTO,
@@ -91,7 +94,7 @@ export const fetchAllAgentScores = async (
 };
 
 /**
-- GET /agents/{agent_id}/history
+ * GET /agents/{agent_id}/history
  */
 export const fetchAgentScoreHistory = async (
   agentId: string,
@@ -106,7 +109,7 @@ export const fetchAgentScoreHistory = async (
 };
 
 /**
-- GET /tickets/
+ * GET /tickets/
  */
 export const fetchTicketAnalytics = async (
   query: TicketAnalyticsQueryDTO,
@@ -119,7 +122,7 @@ export const fetchTicketAnalytics = async (
 };
 
 /**
-- GET /tickets/summary
+ * GET /tickets/summary
  */
 export const fetchTicketSummary = async (
   query: TicketAnalyticsQueryDTO,
@@ -133,7 +136,7 @@ export const fetchTicketSummary = async (
 };
 
 /**
-- GET /tickets/distribution
+ * GET /tickets/distribution
  */
 export const fetchTicketDistribution = async (
   query: TicketDistributionQueryDTO,
@@ -147,7 +150,7 @@ export const fetchTicketDistribution = async (
 };
 
 /**
-- GET /tickets/{ticket_id}/duration
+ * GET /tickets/{ticket_id}/duration
  */
 export const fetchTicketDuration = async (
   ticketId: string,
@@ -160,7 +163,7 @@ export const fetchTicketDuration = async (
 };
 
 /**
-- GET /tickets/{ticket_id}/agents/{agent_id}/duration
+ * GET /tickets/{ticket_id}/agents/{agent_id}/duration
  */
 export const fetchAgentTicketDuration = async (
   ticketId: string,
@@ -174,7 +177,7 @@ export const fetchAgentTicketDuration = async (
 };
 
 /**
-- GET /performance/
+ * GET /performance/
  */
 export const fetchPerformanceMetrics = async (
   query: PerformanceMetricQueryDTO,
@@ -187,7 +190,7 @@ export const fetchPerformanceMetrics = async (
 };
 
 /**
-- GET /tickets/{ticket_id}/agent/{agent_id}/activities
+ * GET /tickets/{ticket_id}/agent/{agent_id}/activities
  */
 export const fetchTicketActivities = async (
   ticketId: string,
@@ -204,10 +207,14 @@ export const fetchTicketActivities = async (
 // React Query hooks
 // --------------------------------------------------
 
-export const useLeaderboardQuery = (query: LeaderboardQueryDTO) =>
+export const useLeaderboardQuery = (
+  query: LeaderboardQueryDTO,
+  enabled = true,
+) =>
   useQuery({
     queryKey: analyticsKeys.leaderboard(query),
     queryFn: () => fetchLeaderboard(query),
+    enabled,
   });
 
 export const useAllAgentScoresQuery = (
@@ -231,10 +238,14 @@ export const useAgentScoreHistoryQuery = (
     enabled: enabled && Boolean(agentId),
   });
 
-export const useTicketAnalyticsQuery = (query: TicketAnalyticsQueryDTO) =>
+export const useTicketAnalyticsQuery = (
+  query: TicketAnalyticsQueryDTO,
+  enabled = true,
+) =>
   useQuery({
     queryKey: analyticsKeys.tickets(query),
     queryFn: () => fetchTicketAnalytics(query),
+    enabled,
   });
 
 export const useTicketSummaryQuery = (
@@ -249,10 +260,12 @@ export const useTicketSummaryQuery = (
 
 export const useTicketDistributionQuery = (
   query: TicketDistributionQueryDTO,
+  enabled = true,
 ) =>
   useQuery({
     queryKey: analyticsKeys.ticketDistribution(query),
     queryFn: () => fetchTicketDistribution(query),
+    enabled,
   });
 
 export const useTicketDurationQuery = (
@@ -307,7 +320,6 @@ export const fetchTicketsLocation = async (): Promise<TicketMapResponseDTO> => {
 
 export const useTicketsLocation = () =>
   useQuery({
-    queryKey: ["ticketsLocation"],
+    queryKey: analyticsKeys.ticketLocations(),
     queryFn: () => fetchTicketsLocation(),
   });
-

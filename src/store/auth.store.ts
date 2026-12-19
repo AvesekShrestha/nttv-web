@@ -29,6 +29,7 @@ interface AuthState {
 
   initialize: () => Promise<void>;
 
+  updateUser: (partial: Partial<AuthUser>) => void;
   setAccessToken: (token: string) => void;
   clearAuth: () => void;
 }
@@ -136,6 +137,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } finally {
       initializationPromise = null;
     }
+  },
+
+  // ==================== USER ====================
+
+  updateUser: (partial) => {
+    set((state) => ({
+      user: state.user ? { ...state.user, ...partial } : null,
+    }));
   },
 
   // ==================== TOKEN ====================

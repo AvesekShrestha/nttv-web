@@ -108,10 +108,10 @@ export function TicketActions({
             disabled={acknowledgeMutation.isPending}
             className="w-full gap-1.5 bg-success hover:bg-success/90 text-primary-foreground dark:text-background font-medium text-xs h-9 rounded-lg shadow-xs"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
             {acknowledgeMutation.isPending
               ? "Acknowledging..."
-              : "Claim & Acknowledge"}
+              : "Acknowledge Ticket"}
+            <CheckCircle2 className="w-3.5 h-3.5" />
           </Button>
         </div>
       ) : isAcknowledged ? (

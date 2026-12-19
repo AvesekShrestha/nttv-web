@@ -32,3 +32,8 @@ export interface UserQueryDTO {
 export interface ChangeAvailabilityDTO {
   available: boolean;
 }
+
+export interface UpdateUserDTO {
+  username?: string;
+  email?: string;
+}

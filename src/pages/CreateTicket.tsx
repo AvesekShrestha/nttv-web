@@ -1,4 +1,5 @@
-import { useState, useMemo, type ChangeEvent } from "react";
+import { useState, useMemo, useRef, useEffect, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   UploadCloud,
@@ -10,10 +11,11 @@ import {
   Send,
   Check,
   MapPin,
+  ChevronDown,
 } from "lucide-react";
 
 import LocationPicker from "@/components/custom/LocationPicker";
-
+import { PageHeader } from "@/components/custom/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useCreateTicketMutation } from "@/api/ticket.api";
 import { useCategoriesQuery } from "@/api/category.api";
@@ -50,7 +52,6 @@ interface FormErrors {
   file?: string;
 }
 
-
 // ==================== CONSTANTS ====================
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
@@ -61,28 +62,28 @@ const PRIORITIES: PriorityOption[] = [
     label: "Low",
     description: "Minor inquiry or request",
     value: "LOW",
-    dotColor: "bg-slate-400",
+    dotColor: "bg-muted-foreground",
   },
   {
     id: "medium",
     label: "Medium",
     description: "Standard service issue",
     value: "MEDIUM",
-    dotColor: "bg-blue-500",
+    dotColor: "bg-primary",
   },
   {
     id: "high",
     label: "High",
     description: "Degraded performance",
     value: "HIGH",
-    dotColor: "bg-amber-500",
+    dotColor: "bg-warning",
   },
   {
     id: "urgent",
     label: "Urgent",
     description: "Critical outage or blocker",
     value: "CRITICAL",
-    dotColor: "bg-rose-500",
+    dotColor: "bg-destructive",
   },
 ];
 
@@ -96,12 +97,16 @@ const STEPS = [
 
 export function CreateTicketPage() {
   const navigate = useNavigate();
+  const contentScrollRef = useRef<HTMLDivElement>(null);
+  const categoryPickerRef = useRef<HTMLDivElement>(null);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
 
   const createTicketMutation = useCreateTicketMutation();
 
   const {
     data: categoriesResponse,
     isLoading: isCategoriesLoading,
+    isError: isCategoriesError,
   } = useCategoriesQuery({
     page: 1,
     limit: 100,
@@ -131,6 +136,7 @@ export function CreateTicketPage() {
   // ==================== FORM STATE ====================
 
   const [currentStep, setCurrentStep] = useState<number>(1);
+  const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
 
   const [formData, setFormData] = useState<TicketFormData>({
     title: "",
@@ -144,6 +150,63 @@ export function CreateTicketPage() {
   const [location, setLocation] = useState<TicketLocationDTO | null>(null);
 
   const [errors, setErrors] = useState<FormErrors>({});
+
+  const isCategoryDisabled =
+    isCategoriesLoading || isCategoriesError || activeCategories.length === 0;
+
+  // ==================== EFFECTS ====================
+
+  useEffect(() => {
+    if (!isCategoryOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsCategoryOpen(false);
+      }
+    };
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        categoryPickerRef.current?.contains(target) ||
+        mobileSheetRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setIsCategoryOpen(false);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    if (window.innerWidth < 640) {
+      document.body.style.overflow = "hidden";
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isCategoryOpen]);
+
+  useEffect(() => {
+    if (isCategoryDisabled && isCategoryOpen) {
+      setIsCategoryOpen(false);
+    }
+  }, [isCategoryDisabled, isCategoryOpen]);
+
+  // ==================== HELPERS ====================
+
+  const goToStep = (step: number) => {
+    setIsCategoryOpen(false);
+    setCurrentStep(step);
+    contentScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if (window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   // ==================== HANDLERS ====================
 
@@ -177,6 +240,8 @@ export function CreateTicketPage() {
         category_id: undefined,
       }));
     }
+
+    setIsCategoryOpen(false);
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -205,20 +270,15 @@ export function CreateTicketPage() {
     }));
   };
 
-
   // ==================== VALIDATION ====================
 
-  const validateStep = (step: number): boolean => {
+  const getStepErrors = (step: number): FormErrors => {
     const newErrors: FormErrors = {};
 
     if (step === 1) {
       if (!formData.category_id) {
         newErrors.category_id = "Please select a category";
-      } else if (
-        !activeCategories.some(
-          (c) => c.id === formData.category_id,
-        )
-      ) {
+      } else if (!activeCategories.some((c) => c.id === formData.category_id)) {
         newErrors.category_id = "Selected category is no longer active";
       }
     } else if (step === 2) {
@@ -230,35 +290,44 @@ export function CreateTicketPage() {
         newErrors.description = "Description is required";
       }
 
-      if (
-        formData.file &&
-        formData.file.size > MAX_FILE_SIZE_BYTES
-      ) {
+      if (formData.file && formData.file.size > MAX_FILE_SIZE_BYTES) {
         newErrors.file = "File size must be 10MB or less";
       }
     }
 
-    setErrors(newErrors);
+    return newErrors;
+  };
 
-    return Object.keys(newErrors).length === 0;
+  const validateStep = (step: number): boolean => {
+    const stepErrors = getStepErrors(step);
+    setErrors(stepErrors);
+    return Object.keys(stepErrors).length === 0;
   };
 
   const handleNext = () => {
     if (validateStep(currentStep)) {
-      setCurrentStep((prev) =>
-        Math.min(prev + 1, STEPS.length),
-      );
+      goToStep(Math.min(currentStep + 1, STEPS.length));
     }
   };
 
   const handleBack = () => {
-    setCurrentStep((prev) => Math.max(prev - 1, 1));
+    goToStep(Math.max(currentStep - 1, 1));
   };
 
   // ==================== SUBMISSION ====================
 
   const handleFinalSubmit = () => {
-    if (!validateStep(1) || !validateStep(2)) return;
+    if (createTicketMutation.isPending) return;
+
+    const step1Errors = getStepErrors(1);
+    const step2Errors = getStepErrors(2);
+    const allErrors = { ...step1Errors, ...step2Errors };
+
+    if (Object.keys(allErrors).length > 0) {
+      setErrors(allErrors);
+      goToStep(Object.keys(step1Errors).length > 0 ? 1 : 2);
+      return;
+    }
 
     createTicketMutation.mutate(
       {
@@ -267,13 +336,11 @@ export function CreateTicketPage() {
           description: formData.description.trim(),
           priority: formData.priority,
           category_id: formData.category_id,
-
-          // Include location only when selected.
           location: location
             ? {
-              latitude: location.latitude,
-              longitude: location.longitude,
-            }
+                latitude: location.latitude,
+                longitude: location.longitude,
+              }
             : undefined,
         },
         file: formData.file,
@@ -296,40 +363,35 @@ export function CreateTicketPage() {
     (p) => p.value === formData.priority,
   );
 
+  const categoryTriggerLabel = isCategoriesLoading
+    ? "Loading categories..."
+    : isCategoriesError
+      ? "Failed to load categories"
+      : activeCategories.length === 0
+        ? "No active categories available"
+        : selectedCategoryObj?.name || "Choose a category...";
+
   // ==================== RENDER ====================
 
   return (
-    <div className="min-h-full flex flex-col bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 text-slate-900 dark:text-slate-100 transition-colors">
-
-      {/* HEADER */}
-
-      <div className="w-full flex items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
-        <div className="min-w-0">
-          <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
-            Create New Ticket
-          </h1>
-
-          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            Submit a support request to the engineering team
-          </p>
-        </div>
-
-        <span className="text-xs font-medium text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
-          Step {currentStep} / {STEPS.length}
-        </span>
-      </div>
+    <div className="flex min-h-full min-w-0 flex-col bg-background text-foreground transition-colors">
+      <PageHeader
+        title="Create New Ticket"
+        subtitle="Submit a support request to the engineering team"
+        badge={
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+            Step {currentStep} / {STEPS.length}
+          </span>
+        }
+        className="px-4 sm:px-6 lg:px-8"
+      />
 
       {/* FORM CONTAINER */}
-
-      <div className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto py-6 lg:pb-16">
-        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 lg:h-[570px]">
-
+      <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 lg:px-8 lg:pb-16">
+        <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
+          <div className="grid grid-cols-1 lg:h-[570px] lg:grid-cols-12">
             {/* SIDEBAR */}
-
-            <div className="lg:col-span-4 bg-slate-50/60 dark:bg-slate-950/40 p-5 sm:p-6 lg:p-8 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
-
+            <div className="flex flex-col justify-between border-b border-border bg-muted/40 p-5 sm:p-6 lg:col-span-4 lg:border-b-0 lg:border-r lg:p-8">
               <div className="space-y-2.5">
                 {STEPS.map((s) => {
                   const isActive = s.id === currentStep;
@@ -340,36 +402,32 @@ export function CreateTicketPage() {
                       key={s.id}
                       type="button"
                       disabled={!isDone}
-                      onClick={() => isDone && setCurrentStep(s.id)}
-                      className={`w-full flex items-center gap-3.5 p-3.5 rounded-xl text-left transition-colors ${isDone
-                        ? "cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
-                        : "cursor-default"
-                        } ${isActive
-                          ? "bg-white dark:bg-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-800"
-                          : ""
-                        }`}
+                      onClick={() => isDone && goToStep(s.id)}
+                      className={`flex w-full items-center gap-3.5 rounded-xl p-3.5 text-left transition-colors ${
+                        isDone
+                          ? "cursor-pointer hover:bg-accent"
+                          : "cursor-default"
+                      } ${
+                        isActive ? "bg-card shadow-2xs ring-1 ring-border" : ""
+                      }`}
                     >
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${isDone
-                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                          : isActive
-                            ? "bg-blue-600 text-white"
-                            : "bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
-                          }`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                          isDone
+                            ? "bg-foreground text-background"
+                            : isActive
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground"
+                        }`}
                       >
-                        {isDone ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          s.id
-                        )}
+                        {isDone ? <Check className="h-3.5 w-3.5" /> : s.id}
                       </span>
 
                       <div className="min-w-0">
-                        <p className="text-xs font-medium truncate">
+                        <p className="truncate text-xs font-medium text-foreground">
                           {s.title}
                         </p>
-
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                           {s.subtitle}
                         </p>
                       </div>
@@ -379,32 +437,27 @@ export function CreateTicketPage() {
               </div>
 
               {/* SIDEBAR SUMMARY */}
-
-              <div className="hidden lg:block pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-2.5 text-xs">
-
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <div className="hidden space-y-2.5 border-t border-border pt-4 text-xs lg:block">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>Category</span>
-
-                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[160px]">
+                  <span className="max-w-[160px] truncate font-medium text-foreground">
                     {selectedCategoryObj?.name || "—"}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>Priority</span>
-
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${selectedPriorityObj?.dotColor}`}
+                      className={`h-1.5 w-1.5 rounded-full ${selectedPriorityObj?.dotColor}`}
                     />
                     {selectedPriorityObj?.label}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>Location</span>
-
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                  <span className="font-medium text-foreground">
                     {location ? "Selected" : "Not selected"}
                   </span>
                 </div>
@@ -412,84 +465,209 @@ export function CreateTicketPage() {
             </div>
 
             {/* MAIN CONTENT */}
-
-            <div className="lg:col-span-8 flex flex-col justify-between h-full min-h-[450px] lg:min-h-0">
-
-              <div className="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10">
-
+            <div className="flex min-h-[450px] min-w-0 flex-col justify-between lg:col-span-8 lg:h-full lg:min-h-0">
+              <div
+                ref={contentScrollRef}
+                className="min-w-0 flex-1 p-5 sm:p-8 lg:overflow-y-auto lg:p-10"
+              >
                 {/* STEP 1 */}
-
                 {currentStep === 1 && (
                   <div className="space-y-6">
-
                     <div>
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      <h2 className="text-base font-semibold text-foreground">
                         Category & Priority
                       </h2>
-
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Select the department category and urgency level.
                       </p>
                     </div>
 
                     <div className="space-y-6">
-
                       {/* CATEGORY */}
-
-                      <div className="space-y-2">
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <div className="min-w-0 space-y-2">
+                        <label
+                          htmlFor="ticket-category"
+                          className="block text-xs font-medium text-foreground"
+                        >
                           Service Category
                         </label>
 
-                        <select
-                          value={formData.category_id}
-                          onChange={(e) =>
-                            handleCategoryChange(e.target.value)
-                          }
-                          disabled={
-                            isCategoriesLoading ||
-                            activeCategories.length === 0
-                          }
-                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60 cursor-pointer"
-                        >
-                          <option value="" disabled>
-                            {isCategoriesLoading
-                              ? "Loading categories..."
-                              : activeCategories.length === 0
-                                ? "No active categories available"
-                                : "Choose a category..."}
-                          </option>
+                        <div ref={categoryPickerRef} className="relative min-w-0">
+                          <button
+                            id="ticket-category"
+                            type="button"
+                            disabled={isCategoryDisabled}
+                            aria-haspopup="listbox"
+                            aria-expanded={isCategoryOpen}
+                            aria-controls="ticket-category-listbox"
+                            onClick={() => setIsCategoryOpen((prev) => !prev)}
+                            className={`flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-background px-3.5 text-left text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 ${
+                              isCategoryOpen
+                                ? "border-primary ring-2 ring-ring/30"
+                                : "border-input hover:border-primary/60"
+                            }`}
+                          >
+                            <span
+                              className={`min-w-0 flex-1 truncate ${
+                                selectedCategoryObj
+                                  ? "text-foreground"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {categoryTriggerLabel}
+                            </span>
 
-                          {activeCategories.map((cat) => (
-                            <option key={cat.id} value={cat.id}>
-                              {cat.name}
-                            </option>
-                          ))}
-                        </select>
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 ${
+                                isCategoryOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+
+                          {/* Desktop dropdown */}
+                          {isCategoryOpen && (
+                            <div
+                              id="ticket-category-listbox"
+                              role="listbox"
+                              aria-label="Service categories"
+                              className="absolute left-0 right-0 top-full z-30 mt-1.5 hidden max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg sm:block"
+                            >
+                              {activeCategories.map((cat) => {
+                                const isSelected =
+                                  formData.category_id === cat.id;
+
+                                return (
+                                  <button
+                                    key={cat.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => handleCategoryChange(cat.id)}
+                                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                                      isSelected
+                                        ? "bg-primary/10 font-medium text-primary"
+                                        : "text-foreground hover:bg-accent"
+                                    }`}
+                                  >
+                                    <span className="min-w-0 flex-1 wrap-break-word">
+                                      {cat.name}
+                                    </span>
+                                    {isSelected && (
+                                      <Check className="h-4 w-4 shrink-0 text-primary" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Mobile bottom sheet */}
+                        {isCategoryOpen &&
+                          typeof document !== "undefined" &&
+                          createPortal(
+                            <div className="fixed inset-0 z-50 flex items-end sm:hidden">
+                              <div
+                                aria-hidden="true"
+                                onClick={() => setIsCategoryOpen(false)}
+                                className="absolute inset-0 bg-black/50 backdrop-blur-[1px]"
+                              />
+
+                              <div
+                                ref={mobileSheetRef}
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label="Select service category"
+                                className="relative z-10 flex max-h-[75dvh] w-full flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-xl"
+                              >
+                                <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
+                                  <div>
+                                    <h3 className="text-sm font-semibold text-foreground">
+                                      Select Category
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground">
+                                      Choose the service related to your issue
+                                    </p>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsCategoryOpen(false)}
+                                    aria-label="Close category picker"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </button>
+                                </div>
+
+                                <div
+                                  role="listbox"
+                                  aria-label="Service categories"
+                                  className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2"
+                                >
+                                  {activeCategories.map((cat) => {
+                                    const isSelected =
+                                      formData.category_id === cat.id;
+
+                                    return (
+                                      <button
+                                        key={cat.id}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        onClick={() =>
+                                          handleCategoryChange(cat.id)
+                                        }
+                                        className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left text-sm transition-colors ${
+                                          isSelected
+                                            ? "bg-primary/10 font-medium text-primary"
+                                            : "text-foreground hover:bg-accent active:bg-accent"
+                                        }`}
+                                      >
+                                        <span className="min-w-0 flex-1 wrap-break-word">
+                                          {cat.name}
+                                        </span>
+                                        {isSelected && (
+                                          <Check className="h-4 w-4 shrink-0 text-primary" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>,
+                            document.body,
+                          )}
+
+                        {isCategoriesError && (
+                          <p className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            Could not load service categories. Please refresh and try again.
+                          </p>
+                        )}
 
                         {errors.category_id && (
-                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5" />
+                          <p className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                             {errors.category_id}
                           </p>
                         )}
                       </div>
 
                       {/* PRIORITY */}
-
                       <div className="space-y-2.5">
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <span className="block text-xs font-medium text-foreground">
                           Priority Level
-                        </label>
+                        </span>
 
                         <div
                           role="radiogroup"
                           aria-label="Priority Level"
-                          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                         >
                           {PRIORITIES.map((p) => {
-                            const isSelected =
-                              formData.priority === p.value;
+                            const isSelected = formData.priority === p.value;
 
                             return (
                               <button
@@ -503,35 +681,35 @@ export function CreateTicketPage() {
                                     priority: p.value,
                                   }))
                                 }
-                                className={`group relative flex items-start justify-between gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${isSelected
-                                  ? "border-slate-900 bg-slate-50/70 dark:border-slate-200 dark:bg-slate-800/60"
-                                  : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700"
-                                  }`}
+                                className={`group relative flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-4 text-left transition-all ${
+                                  isSelected
+                                    ? "border-primary bg-primary/5"
+                                    : "border-border bg-background hover:border-input hover:bg-accent/50"
+                                }`}
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
                                     <span
-                                      className={`w-2 h-2 rounded-full ${p.dotColor}`}
+                                      className={`h-2 w-2 rounded-full ${p.dotColor}`}
                                     />
-
-                                    <span className="text-xs font-semibold">
+                                    <span className="text-xs font-semibold text-foreground">
                                       {p.label}
                                     </span>
                                   </div>
-
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-4">
+                                  <p className="mt-1 pl-4 text-[11px] text-muted-foreground">
                                     {p.description}
                                   </p>
                                 </div>
 
                                 <span
-                                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${isSelected
-                                    ? "border-slate-900 bg-slate-900 dark:border-slate-200 dark:bg-slate-200"
-                                    : "border-slate-300 dark:border-slate-700"
-                                    }`}
+                                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                    isSelected
+                                      ? "border-primary bg-primary"
+                                      : "border-input"
+                                  }`}
                                 >
                                   {isSelected && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-slate-950" />
+                                    <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
                                   )}
                                 </span>
                               </button>
@@ -544,169 +722,165 @@ export function CreateTicketPage() {
                 )}
 
                 {/* STEP 2 */}
-
                 {currentStep === 2 && (
                   <div className="space-y-5">
-
                     <div>
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      <h2 className="text-base font-semibold text-foreground">
                         Ticket Details
                       </h2>
-
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Describe the issue clearly for faster resolution.
                       </p>
                     </div>
 
                     <div className="space-y-4">
-
                       {/* TITLE */}
-
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <label
+                          htmlFor="ticket-title"
+                          className="block text-xs font-medium text-foreground"
+                        >
                           Subject
                         </label>
 
                         <input
+                          id="ticket-title"
                           type="text"
                           name="title"
                           value={formData.title}
                           onChange={handleInputChange}
                           placeholder="Brief summary of the issue"
-                          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                          className="h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
                         />
 
                         {errors.title && (
-                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5" />
+                          <p className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                             {errors.title}
                           </p>
                         )}
                       </div>
 
                       {/* DESCRIPTION */}
-
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <label
+                          htmlFor="ticket-description"
+                          className="block text-xs font-medium text-foreground"
+                        >
                           Description
                         </label>
 
                         <textarea
+                          id="ticket-description"
                           name="description"
                           rows={4}
                           value={formData.description}
                           onChange={handleInputChange}
                           placeholder="Steps to reproduce, expected behavior, and affected service..."
-                          className="w-full p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 resize-none"
+                          className="w-full resize-none rounded-lg border border-input bg-background p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
                         />
 
                         {errors.description && (
-                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5" />
+                          <p className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                             {errors.description}
                           </p>
                         )}
                       </div>
 
                       {/* LOCATION PICKER */}
-
                       <div className="space-y-2">
-
-                        <div className="flex items-center justify-between gap-3">
-                          <div>
-                            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                              Issue Location
-                              <span className="text-slate-400 font-normal ml-1">
-                                (Optional)
-                              </span>
-                            </label>
-
-                            <p className="text-[11px] text-slate-400 mt-0.5">
-                              Choose the issue location by clicking the map, dragging the pin, or using your current location.
-                            </p>
-                          </div>
+                        <div>
+                          <span className="block text-xs font-medium text-foreground">
+                            Issue Location
+                            <span className="ml-1 font-normal text-muted-foreground">
+                              (Optional)
+                            </span>
+                          </span>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            Choose the issue location by clicking the map, dragging the pin, or using your current location.
+                          </p>
                         </div>
 
-                        {/* EXISTING LOCATION PICKER */}
-
-                        <LocationPicker
-                          value={
-                            location
-                              ? {
-                                  lat: location.latitude,
-                                  lng: location.longitude,
-                                }
-                              : null
-                          }
-                          onChange={(position) =>
-                            setLocation(
-                              position
+                        {/* Isolate Leaflet's internal z-index (400-1000) below sticky headers */}
+                        <div className="relative z-0 isolate">
+                          <LocationPicker
+                            value={
+                              location
                                 ? {
-                                    latitude: position.lat,
-                                    longitude: position.lng,
+                                    lat: location.latitude,
+                                    lng: location.longitude,
                                   }
-                                : null,
-                            )
-                          }
-                          height="230px"
-                          zoom={13}
-                          autoLocate
-                        />
-
-                        {/* SELECTED COORDINATES */}
+                                : null
+                            }
+                            onChange={(position) =>
+                              setLocation(
+                                position
+                                  ? {
+                                      latitude: position.lat,
+                                      longitude: position.lng,
+                                    }
+                                  : null,
+                              )
+                            }
+                            height="230px"
+                            zoom={13}
+                            autoLocate
+                          />
+                        </div>
 
                         {location ? (
-                          <div className="flex items-start justify-between gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
-
-                            <div className="flex items-start gap-2">
-                              <MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-
+                          <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                            <div className="flex min-w-0 items-start gap-2">
+                              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                               <div className="space-y-1">
-                                <p className="text-xs font-medium text-blue-800 dark:text-blue-300">
+                                <p className="text-xs font-medium text-foreground">
                                   Location selected
                                 </p>
-
-                                <p className="text-[11px] text-blue-700 dark:text-blue-400 tabular-nums">
+                                <p className="text-[11px] text-muted-foreground tabular-nums">
                                   Latitude: {location.latitude.toFixed(6)}
                                 </p>
-
-                                <p className="text-[11px] text-blue-700 dark:text-blue-400 tabular-nums">
+                                <p className="text-[11px] text-muted-foreground tabular-nums">
                                   Longitude: {location.longitude.toFixed(6)}
                                 </p>
-
-                                <p className="text-[10px] text-blue-600/70 dark:text-blue-400/70">
+                                <p className="text-[10px] text-muted-foreground">
                                   Drag the marker to adjust the position.
                                 </p>
                               </div>
                             </div>
 
-                            <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
+                            <button
+                              type="button"
+                              onClick={() => setLocation(null)}
+                              aria-label="Remove selected location"
+                              title="Remove location"
+                              className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
                           </div>
                         ) : (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-muted-foreground">
                             No location selected. You can submit without a location.
                           </p>
                         )}
                       </div>
 
                       {/* FILE ATTACHMENT */}
-
                       <div className="space-y-1.5">
                         {!formData.file ? (
-                          <label className="flex items-center justify-between px-4 py-3 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-
+                          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-input px-4 py-3 transition-colors hover:border-primary hover:bg-accent/50">
                             <div className="flex items-center gap-2.5">
-                              <UploadCloud className="w-4 h-4 text-slate-400" />
-
-                              <span className="text-xs text-slate-600 dark:text-slate-300">
+                              <UploadCloud className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-xs text-foreground">
                                 Attach file{" "}
-                                <span className="text-slate-400">
+                                <span className="text-muted-foreground">
                                   (optional, up to 10MB)
                                 </span>
                               </span>
                             </div>
 
-                            <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                            <span className="text-[11px] font-medium text-primary">
                               Browse
                             </span>
 
@@ -717,18 +891,17 @@ export function CreateTicketPage() {
                             />
                           </label>
                         ) : (
-                          <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-
-                            <div className="flex items-center gap-2 overflow-hidden">
-                              <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-
-                              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-4 py-3">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <FileText className="h-4 w-4 shrink-0 text-primary" />
+                              <span className="truncate text-xs font-medium text-foreground">
                                 {formData.file.name}
                               </span>
                             </div>
 
                             <button
                               type="button"
+                              aria-label="Remove attachment"
                               onClick={() => {
                                 setErrors((prev) => ({
                                   ...prev,
@@ -740,16 +913,16 @@ export function CreateTicketPage() {
                                   file: null,
                                 }));
                               }}
-                              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                              className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
                             >
-                              <X className="w-4 h-4" />
+                              <X className="h-4 w-4" />
                             </button>
                           </div>
                         )}
 
                         {errors.file && (
-                          <p className="text-xs text-rose-500 flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5" />
+                          <p className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                             {errors.file}
                           </p>
                         )}
@@ -759,114 +932,92 @@ export function CreateTicketPage() {
                 )}
 
                 {/* STEP 3 */}
-
                 {currentStep === 3 && (
                   <div className="space-y-5">
-
                     <div>
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      <h2 className="text-base font-semibold text-foreground">
                         Review & Submit
                       </h2>
-
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Verify your ticket information before submitting.
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
-
-                      {/* CATEGORY AND PRIORITY */}
-
+                    <div className="divide-y divide-border rounded-xl border border-border text-xs">
                       <div className="grid grid-cols-2 gap-4 p-4">
-                        <div>
-                          <span className="text-[11px] text-slate-400 block">
+                        <div className="min-w-0">
+                          <span className="block text-[11px] text-muted-foreground">
                             Category
                           </span>
-
-                          <span className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 block">
+                          <span className="mt-0.5 block wrap-break-word font-medium text-foreground">
                             {selectedCategoryObj?.name || "N/A"}
                           </span>
                         </div>
 
-                        <div>
-                          <span className="text-[11px] text-slate-400 block">
+                        <div className="min-w-0">
+                          <span className="block text-[11px] text-muted-foreground">
                             Priority
                           </span>
-
-                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100 mt-0.5">
+                          <span className="mt-0.5 inline-flex items-center gap-1.5 font-medium text-foreground">
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${selectedPriorityObj?.dotColor}`}
+                              className={`h-1.5 w-1.5 rounded-full ${selectedPriorityObj?.dotColor}`}
                             />
                             {selectedPriorityObj?.label}
                           </span>
                         </div>
                       </div>
 
-                      {/* SUBJECT */}
-
-                      <div className="p-4 space-y-1">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="space-y-1 p-4">
+                        <span className="block text-[11px] text-muted-foreground">
                           Subject
                         </span>
-
-                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                        <p className="wrap-break-word text-sm font-medium text-foreground">
                           {formData.title}
                         </p>
                       </div>
 
-                      {/* DESCRIPTION */}
-
-                      <div className="p-4 space-y-1">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="space-y-1 p-4">
+                        <span className="block text-[11px] text-muted-foreground">
                           Description
                         </span>
-
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                        <p className="wrap-break-word whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
                           {formData.description}
                         </p>
                       </div>
 
-                      {/* LOCATION */}
-
-                      <div className="p-4 space-y-2">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="space-y-2 p-4">
+                        <span className="block text-[11px] text-muted-foreground">
                           Issue Location
                         </span>
 
                         {location ? (
                           <div className="flex items-start gap-2">
-                            <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
-
+                            <MapPin className="h-4 w-4 shrink-0 text-primary" />
                             <div>
-                              <p className="font-medium text-slate-800 dark:text-slate-200">
+                              <p className="font-medium text-foreground">
                                 Coordinates selected
                               </p>
-
-                              <p className="text-[11px] text-slate-500 mt-1">
+                              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
                                 Lat: {location.latitude.toFixed(6)}
                               </p>
-
-                              <p className="text-[11px] text-slate-500">
+                              <p className="text-[11px] text-muted-foreground tabular-nums">
                                 Long: {location.longitude.toFixed(6)}
                               </p>
                             </div>
                           </div>
                         ) : (
-                          <p className="text-slate-400">
+                          <p className="text-muted-foreground">
                             No location provided
                           </p>
                         )}
                       </div>
 
-                      {/* ATTACHMENT */}
-
                       {formData.file && (
-                        <div className="p-4 flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400">
+                        <div className="flex items-center justify-between gap-3 p-4">
+                          <span className="shrink-0 text-[11px] text-muted-foreground">
                             Attachment
                           </span>
-
-                          <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[260px]">
+                          <span className="max-w-[260px] truncate font-medium text-foreground">
                             {formData.file.name}
                           </span>
                         </div>
@@ -877,17 +1028,15 @@ export function CreateTicketPage() {
               </div>
 
               {/* FOOTER */}
-
-              <div className="px-6 sm:px-8 lg:px-10 py-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 flex items-center justify-between shrink-0">
-
+              <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/30 px-6 py-4 sm:px-8 lg:px-10">
                 {currentStep > 1 ? (
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={handleBack}
-                    className="cursor-pointer h-9 px-3.5 text-xs font-medium text-slate-600 dark:text-slate-300"
+                    className="h-9 cursor-pointer px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
-                    <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+                    <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                     Back
                   </Button>
                 ) : (
@@ -898,20 +1047,19 @@ export function CreateTicketPage() {
                   <Button
                     type="button"
                     onClick={handleNext}
-                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium h-9 px-5 text-xs rounded-lg cursor-pointer shadow-2xs ml-auto"
+                    className="ml-auto h-9 cursor-pointer gap-1.5 rounded-lg bg-primary px-5 text-xs font-medium text-primary-foreground shadow-2xs hover:bg-primary/90"
                   >
                     Continue
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 ) : (
                   <Button
                     type="button"
                     onClick={handleFinalSubmit}
                     disabled={createTicketMutation.isPending}
-                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium h-9 px-5 text-xs rounded-lg cursor-pointer shadow-2xs ml-auto"
+                    className="ml-auto h-9 cursor-pointer gap-1.5 rounded-lg bg-primary px-5 text-xs font-medium text-primary-foreground shadow-2xs hover:bg-primary/90"
                   >
-                    <Send className="w-3.5 h-3.5" />
-
+                    <Send className="h-3.5 w-3.5" />
                     {createTicketMutation.isPending
                       ? "Creating..."
                       : "Create Ticket"}

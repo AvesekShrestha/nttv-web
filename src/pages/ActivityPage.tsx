@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/custom/PageHeader";
 import Searchbar, { type FilterConfig } from "@/components/custom/Searchbar";
 
 import {
@@ -38,6 +39,16 @@ const PRIORITY_DOTS: Record<string, string> = {
   HIGH: "bg-warning",
   MEDIUM: "bg-primary",
   LOW: "bg-muted-foreground",
+};
+
+const getInitials = (name?: string | null) => {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return "A";
+  const parts = trimmed.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return trimmed.slice(0, 2).toUpperCase();
 };
 
 const formatDateTime = (iso?: string | null) => {
@@ -74,6 +85,7 @@ function TicketTimelineCard({
   onToggle: () => void;
 }) {
   const navigate = useNavigate();
+  const panelId = useId();
   const {
     data: activities,
     isLoading,
@@ -81,23 +93,23 @@ function TicketTimelineCard({
   } = useTicketActivitiesQuery(ticket.ticket_id, agentId, isExpanded);
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden transition-colors">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={onToggle}
-        onKeyDown={(e) => e.key === "Enter" && onToggle()}
-        aria-expanded={isExpanded}
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-muted/60 transition-colors"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="overflow-hidden rounded-xl border border-border bg-card transition-colors">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/60">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isExpanded}
+          aria-controls={panelId}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <ChevronDown
-            className={`w-4 h-4 text-muted-foreground transition-transform duration-200 shrink-0 ${
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
               isExpanded ? "rotate-0" : "-rotate-90"
             }`}
           />
 
-          <span className="font-mono text-xs font-semibold text-card-foreground">
+          <span className="break-all font-mono text-xs font-semibold text-card-foreground">
             {ticket.ticket_id}
           </span>
 
@@ -107,37 +119,38 @@ function TicketTimelineCard({
 
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
                 PRIORITY_DOTS[ticket.priority] ?? "bg-muted-foreground"
               }`}
             />
             {ticket.priority}
           </span>
-        </div>
+        </button>
 
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-3 pl-6 sm:pl-0">
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
             {formatDateTime(ticket.resolved_at)}
           </span>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/dashboard/tickets/${ticket.ticket_id}`);
-            }}
-            className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
+            onClick={() => navigate(`/dashboard/tickets/${ticket.ticket_id}`)}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-md text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Open
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
       {isExpanded && (
-        <div className="border-t border-border bg-muted/40 px-5 py-3.5">
+        <div
+          id={panelId}
+          className="border-t border-border bg-muted/40 px-5 py-3.5"
+        >
           {isLoading ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
               Loading timeline...
             </div>
           ) : isError ? (
@@ -149,15 +162,15 @@ function TicketTimelineCard({
               No recorded events for this agent.
             </p>
           ) : (
-            <ol className="relative border-l border-border ml-1.5 space-y-3">
+            <ol className="relative ml-1.5 space-y-3 border-l border-border">
               {activities.map((act) => (
-                <li key={act.id} className="pl-4 relative">
-                  <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-primary ring-4 ring-card" />
+                <li key={act.id} className="relative pl-4">
+                  <span className="absolute -left-[4.5px] top-1.5 h-2 w-2 rounded-full bg-primary ring-4 ring-card" />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-foreground">
                       {formatActivityType(act.activity_type)}
                     </span>
-                    <span className="text-[11px] font-mono text-muted-foreground">
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                       {formatDateTime(act.occurred_at)}
                     </span>
                   </div>
@@ -190,12 +203,15 @@ function AgentDetailPanel({
       ? { start_date: startDate, end_date: endDate }
       : {};
 
-  const { data: performance, isLoading: perfLoading } =
-    usePerformanceMetricsQuery({
-      dimension_type: "AGENT",
-      dimension_id: agent.id,
-      ...dateRangeParams,
-    });
+  const {
+    data: performance,
+    isLoading: perfLoading,
+    isError: perfError,
+  } = usePerformanceMetricsQuery({
+    dimension_type: "AGENT",
+    dimension_id: agent.id,
+    ...dateRangeParams,
+  });
 
   const {
     data: ticketsData,
@@ -225,7 +241,7 @@ function AgentDetailPanel({
           return (
             t.ticket_id.toLowerCase().includes(q) ||
             catName.includes(q) ||
-            t.priority.toLowerCase().includes(q)
+            (t.priority ?? "").toLowerCase().includes(q)
           );
         })
       : resolved;
@@ -236,31 +252,32 @@ function AgentDetailPanel({
     };
   }, [ticketsData, invalidRange, agent.id, ticketSearch, categoryNameMap]);
 
-  const assignedCount = performance?.tickets_received ?? 0;
-  const resolvedCount =
-    performance?.tickets_resolved ?? completedTickets.length;
+  const showMetricPlaceholder = invalidRange || perfError;
+  const assignedCount = showMetricPlaceholder
+    ? "—"
+    : (performance?.tickets_received ?? 0);
+  const resolvedCount = showMetricPlaceholder
+    ? "—"
+    : (performance?.tickets_resolved ?? completedTickets.length);
 
-  const initials = (agent.full_name || agent.username || "A")
-    .slice(0, 2)
-    .toUpperCase();
-
+  const initials = getInitials(agent.full_name || agent.username);
   const hasActiveFilters = Boolean(ticketSearch || startDate || endDate);
 
   return (
-    <div className="rounded-2xl border border-border bg-card text-card-foreground backdrop-blur-md shadow-sm overflow-hidden flex flex-col">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm backdrop-blur-md">
       {/* Agent Profile & Assigned / Resolved Stat Strip */}
-      <div className="px-6 py-5 border-b border-border flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-semibold shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
             {initials}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold truncate">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="wrap-break-word text-base font-semibold">
                 {agent.full_name || agent.username}
               </h2>
               {agent.level && (
-                <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-mono font-medium text-secondary-foreground">
+                <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-medium text-secondary-foreground">
                   {agent.level}
                 </span>
               )}
@@ -270,70 +287,80 @@ function AgentDetailPanel({
                 }`}
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
+                  className={`h-1.5 w-1.5 rounded-full ${
                     agent.is_active ? "bg-success" : "bg-muted-foreground/50"
                   }`}
                 />
                 {agent.is_active ? "Active" : "Inactive"}
               </span>
             </div>
-            <p className="text-xs text-muted-foreground truncate mt-0.5">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {agent.email}
             </p>
           </div>
         </div>
 
         {/* Assigned & Resolved Strip */}
-        <div className="flex items-center divide-x divide-border rounded-xl border border-border bg-muted/50 text-xs">
+        <div
+          title={perfError ? "Failed to load performance metrics" : undefined}
+          className="grid w-full grid-cols-2 divide-x divide-border rounded-xl border border-border bg-muted/50 text-xs sm:flex sm:w-auto"
+        >
           <div className="px-4 py-2">
-            <span className="text-muted-foreground block text-[10px] uppercase tracking-wider">
+            <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
               Assigned
             </span>
-            <span className="font-mono font-semibold text-sm text-foreground">
-              {perfLoading ? "…" : assignedCount}
+            <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
+              {invalidRange ? "—" : perfLoading ? "…" : assignedCount}
             </span>
           </div>
           <div className="px-4 py-2">
-            <span className="text-muted-foreground block text-[10px] uppercase tracking-wider">
+            <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
               Resolved
             </span>
-            <span className="font-mono font-semibold text-sm text-success">
-              {perfLoading ? "…" : resolvedCount}
+            <span className="font-mono text-sm font-semibold text-success tabular-nums">
+              {invalidRange ? "—" : perfLoading ? "…" : resolvedCount}
             </span>
           </div>
         </div>
       </div>
 
       {/* Ticket Search & Date Range Toolbar */}
-      <div className="px-6 py-3 border-b border-border bg-muted/30 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
-          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:px-6">
+        <div className="relative min-w-0 w-full flex-1 sm:min-w-[200px] sm:max-w-xs">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          />
           <input
             type="text"
             value={ticketSearch}
             onChange={(e) => setTicketSearch(e.target.value)}
-            placeholder="Filter by ticket ID or category..."
-            className="w-full rounded-lg border border-input bg-background pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-ring"
+            placeholder="Filter by ticket ID, category, or priority..."
+            className="w-full rounded-lg border border-input bg-background py-1.5 pl-8 pr-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring sm:text-xs"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Calendar className="w-3.5 h-3.5" />
-          <input
-            type="date"
-            aria-label="From date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-lg border border-input bg-background px-2.5 py-1 text-xs text-foreground outline-none focus:ring-2 focus:ring-ring scheme-light dark:scheme-dark"
-          />
-          <span>–</span>
-          <input
-            type="date"
-            aria-label="To date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-lg border border-input bg-background px-2.5 py-1 text-xs text-foreground outline-none focus:ring-2 focus:ring-ring scheme-light dark:scheme-dark"
-          />
+        <div className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:w-auto">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <Calendar aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <input
+              type="date"
+              aria-label="From date"
+              max={endDate || undefined}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 py-1 text-base text-foreground outline-none scheme-light focus:ring-2 focus:ring-ring sm:flex-none sm:text-xs dark:scheme-dark"
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="date"
+              aria-label="To date"
+              min={startDate || undefined}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 py-1 text-base text-foreground outline-none scheme-light focus:ring-2 focus:ring-ring sm:flex-none sm:text-xs dark:scheme-dark"
+            />
+          </div>
 
           {hasActiveFilters && (
             <button
@@ -344,9 +371,9 @@ function AgentDetailPanel({
                 setEndDate("");
                 setExpandedTicketId(null);
               }}
-              className="inline-flex items-center gap-1 ml-1 text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
               Clear
             </button>
           )}
@@ -354,7 +381,13 @@ function AgentDetailPanel({
       </div>
 
       {/* Tickets & Timelines */}
-      <div className="p-6 space-y-2.5">
+      <div className="space-y-2.5 p-4 sm:p-6">
+        {perfError && !invalidRange && (
+          <p className="text-xs text-destructive">
+            Failed to load assigned/resolved performance metrics.
+          </p>
+        )}
+
         {Boolean(startDate) !== Boolean(endDate) && (
           <p className="text-xs text-muted-foreground">
             Select both start and end dates to apply the date filter.
@@ -369,7 +402,7 @@ function AgentDetailPanel({
 
         {ticketsLoading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
             Loading completed tickets...
           </div>
         ) : isError ? (
@@ -378,11 +411,13 @@ function AgentDetailPanel({
           </p>
         ) : !filteredTickets.length ? (
           <p className="py-12 text-center text-xs text-muted-foreground">
-            No completed tickets match your filters.
+            {invalidRange
+              ? "Fix the date range to view resolved tickets."
+              : "No completed tickets match your filters."}
           </p>
         ) : (
           <>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground pb-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1 text-[11px] text-muted-foreground">
               <span>
                 Showing {filteredTickets.length} of {completedTickets.length}{" "}
                 resolved tickets
@@ -401,7 +436,7 @@ function AgentDetailPanel({
                 isExpanded={expandedTicketId === ticket.ticket_id}
                 onToggle={() =>
                   setExpandedTicketId((prev) =>
-                    prev === ticket.ticket_id ? null : ticket.ticket_id
+                    prev === ticket.ticket_id ? null : ticket.ticket_id,
                   )
                 }
               />
@@ -417,6 +452,7 @@ export default function ActivityPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const detailPanelRef = useRef<HTMLDivElement>(null);
 
   const {
     data: usersData,
@@ -451,7 +487,7 @@ export default function ActivityPage() {
         ],
       },
     ],
-    [statusFilter]
+    [statusFilter],
   );
 
   const filteredAgents = useMemo(() => {
@@ -481,128 +517,151 @@ export default function ActivityPage() {
     );
   }, [filteredAgents, selectedAgentId]);
 
-  return (
-    <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
-      {/* Full-Width Top Bar */}
-      <div className="flex items-center justify-between pb-4 border-b border-border">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            Agent Activities
-          </h1>
-          <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-            Select an agent to inspect completed tickets and activity logs
-          </p>
-        </div>
-      </div>
+  const handleSelectAgent = (agentId: string) => {
+    setSelectedAgentId(agentId);
+    if (window.innerWidth < 1024) {
+      requestAnimationFrame(() => {
+        detailPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  };
 
-      {/* Search & Filter */}
-      <Searchbar
-        searchQuery={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Search agent by name, email, or level..."
-        filters={filters}
+  return (
+    <div className="flex min-h-full min-w-0 flex-col bg-background text-foreground transition-colors">
+      <PageHeader
+        title="Agent Activities"
+        subtitle="Select an agent to inspect completed tickets and activity logs"
+        badge={
+          !usersLoading && !usersError ? (
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+              {filteredAgents.length}{" "}
+              {filteredAgents.length === 1 ? "agent" : "agents"}
+            </span>
+          ) : undefined
+        }
+        className="px-4 sm:px-6 lg:px-8"
       />
 
-      {/* Master-Detail Split Workspace */}
-      {usersLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-2.5">
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className="h-16 animate-pulse rounded-xl bg-card border border-border"
-              />
-            ))}
-          </div>
-          <div className="lg:col-span-8 h-72 animate-pulse rounded-2xl bg-card border border-border" />
-        </div>
-      ) : usersError ? (
-        <div className="rounded-2xl border border-border bg-card py-14 text-center text-xs text-destructive">
-          Failed to load agents list.
-        </div>
-      ) : !filteredAgents.length ? (
-        <div className="rounded-2xl border border-border bg-card py-14 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
-          <UserCheck className="w-5 h-5" />
-          <span>No agents found.</span>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Pane: Agent Directory */}
-          <div className="lg:col-span-4 rounded-2xl border border-border bg-card text-card-foreground backdrop-blur-md shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-medium">Agents</span>
-              <span className="font-mono">{filteredAgents.length}</span>
+      <div className="min-w-0 flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
+        {/* Search & Filter */}
+        <Searchbar
+          searchQuery={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Search agent by name, email, or level..."
+          filters={filters}
+        />
+
+        {/* Master-Detail Split Workspace */}
+        {usersLoading ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="min-w-0 space-y-2.5 lg:col-span-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="h-16 animate-pulse rounded-xl border border-border bg-card"
+                />
+              ))}
             </div>
+            <div className="h-72 min-w-0 animate-pulse rounded-2xl border border-border bg-card lg:col-span-8" />
+          </div>
+        ) : usersError ? (
+          <div className="rounded-2xl border border-border bg-card py-14 text-center text-xs text-destructive">
+            Failed to load agents list.
+          </div>
+        ) : !filteredAgents.length ? (
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card py-14 text-center text-xs text-muted-foreground">
+            <UserCheck className="h-5 w-5" />
+            <span>No agents found.</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* Left Pane: Agent Directory */}
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm backdrop-blur-md lg:col-span-4">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3 text-xs text-muted-foreground">
+                <span className="font-medium">Agents</span>
+                <span className="font-mono tabular-nums">
+                  {filteredAgents.length}
+                </span>
+              </div>
 
-            <div className="divide-y divide-border max-h-[68vh] overflow-y-auto">
-              {filteredAgents.map((agent) => {
-                const isSelected = activeAgent?.id === agent.id;
-                const initials = (agent.full_name || agent.username || "A")
-                  .slice(0, 2)
-                  .toUpperCase();
+              <div className="max-h-[68vh] divide-y divide-border overflow-y-auto">
+                {filteredAgents.map((agent) => {
+                  const isSelected = activeAgent?.id === agent.id;
+                  const initials = getInitials(
+                    agent.full_name || agent.username,
+                  );
 
-                return (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    onClick={() => setSelectedAgentId(agent.id)}
-                    className={`w-full text-left px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                      isSelected ? "bg-primary/10" : "hover:bg-muted/60"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${
-                          isSelected
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-secondary-foreground"
-                        }`}
-                      >
-                        {initials}
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectAgent(agent.id)}
+                      className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                        isSelected ? "bg-primary/10" : "hover:bg-muted/60"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                            isSelected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-secondary-foreground"
+                          }`}
+                        >
+                          {initials}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {agent.full_name || agent.username}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {agent.email}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {agent.full_name || agent.username}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {agent.email}
-                        </p>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {agent.level && (
+                          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-secondary-foreground">
+                            {agent.level}
+                          </span>
+                        )}
+                        <span
+                          aria-label={agent.is_active ? "Active" : "Inactive"}
+                          className={`h-2 w-2 rounded-full ${
+                            agent.is_active
+                              ? "bg-success"
+                              : "bg-muted-foreground/40"
+                          }`}
+                        />
                       </div>
-                    </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {agent.level && (
-                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-secondary-foreground">
-                          {agent.level}
-                        </span>
-                      )}
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          agent.is_active
-                            ? "bg-success"
-                            : "bg-muted-foreground/40"
-                        }`}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
+            {/* Right Pane: Selected Agent Activity Workspace */}
+            <div
+              ref={detailPanelRef}
+              className="min-w-0 scroll-mt-36 lg:col-span-8 lg:scroll-mt-6"
+            >
+              {activeAgent && (
+                <AgentDetailPanel
+                  key={activeAgent.id}
+                  agent={activeAgent}
+                  categoryNameMap={categoryNameMap}
+                />
+              )}
             </div>
           </div>
-
-          {/* Right Pane: Selected Agent Activity Workspace */}
-          <div className="lg:col-span-8">
-            {activeAgent && (
-              <AgentDetailPanel
-                key={activeAgent.id}
-                agent={activeAgent}
-                categoryNameMap={categoryNameMap}
-              />
-            )}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
