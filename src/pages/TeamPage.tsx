@@ -5,14 +5,25 @@ import Searchbar from "@/components/custom/Searchbar";
 import DashboardCard from "@/components/custom/DashboardCard";
 import DataTable from "@/components/custom/DataTable";
 import { Button } from "@/components/ui/button";
-import { Users, Layers, ShieldCheck, CheckCircle2, UserPlus } from "lucide-react";
+import {
+  Users,
+  Layers,
+  ShieldCheck,
+  UserPlus,
+} from "lucide-react";
+
 import type { Column } from "@/types/table.type";
 import type {
   TeamDetailResponseDTO,
   TeamLevel,
   TeamQueryDTO,
 } from "@/types/team.type";
-import { useTeamsQuery } from "@/api/team.api";
+
+import {
+  useTeamsQuery,
+  useTeamSummary,
+} from "@/api/team.api";
+
 import { useCategoriesQuery } from "@/api/category.api";
 import { formatDate } from "@/lib/date.formater";
 
@@ -39,17 +50,20 @@ export function TeamPage() {
     search: searchQuery || undefined,
   };
 
-  const { data: response, isLoading, isError } = useTeamsQuery(queryParams);
+  const {
+    data: response,
+    isLoading,
+    isError,
+  } = useTeamsQuery(queryParams);
+
+  const {
+    data: teamSummary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+  } = useTeamSummary();
 
   const teams = response?.items ?? [];
   const totalCount = response?.total ?? 0;
-
-  // Currently computed from the current page only (up to `limit` items)
-  const activeCount = teams.filter((t) => t.is_active).length;
-  const l1Count = teams.filter((t) => t.level === "L1").length;
-  const l2AndL3Count = teams.filter(
-    (t) => t.level === "L2" || t.level === "L3",
-  ).length;
 
   const filters: FilterConfig[] = [
     {
@@ -127,10 +141,12 @@ export function TeamPage() {
       cell: (team) => {
         const activeMembersCount =
           team.members?.filter((m) => m.is_active).length ?? 0;
+
         return (
           <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
             <Users className="w-3.5 h-3.5 text-muted-foreground" />
-            {activeMembersCount} {activeMembersCount === 1 ? "Member" : "Members"}
+            {activeMembersCount}{" "}
+            {activeMembersCount === 1 ? "Member" : "Members"}
           </span>
         );
       },
@@ -144,14 +160,12 @@ export function TeamPage() {
       header: "Status",
       cell: (team) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${
-            team.is_active ? "text-success" : "text-muted-foreground"
-          }`}
+          className={`inline-flex items-center gap-2 text-xs font-medium ${team.is_active ? "text-success" : "text-muted-foreground"
+            }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${
-              team.is_active ? "bg-success" : "bg-muted-foreground/60"
-            }`}
+            className={`w-2 h-2 rounded-full ${team.is_active ? "bg-success" : "bg-muted-foreground/60"
+              }`}
           />
           {team.is_active ? "Active" : "Inactive"}
         </span>
@@ -169,9 +183,12 @@ export function TeamPage() {
 
   return (
     <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
-      {/* Streamlined Header: Title & Action Button on the same row */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
-        <h1 className="text-2xl font-bold tracking-tight">Teams Management</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Teams Management
+        </h1>
+
         <Button
           onClick={() => navigate("/dashboard/teams/new")}
           className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 px-4 rounded-lg shadow-sm w-fit"
@@ -181,13 +198,38 @@ export function TeamPage() {
         </Button>
       </div>
 
-      {/* Metric Cards at the Top */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <DashboardCard icon={Users} title="Total Teams" value={totalCount} />
-        <DashboardCard icon={CheckCircle2} title="Active Teams" value={activeCount} />
-        <DashboardCard icon={ShieldCheck} title="Level 1 (L1)" value={l1Count} />
-        <DashboardCard icon={Layers} title="Level 2 & 3" value={l2AndL3Count} />
+        <DashboardCard
+          icon={Users}
+          title="Total Teams"
+          value={summaryLoading ? "..." : teamSummary?.total_team ?? 0}
+        />
+
+        <DashboardCard
+          icon={ShieldCheck}
+          title="Level 1 (L1)"
+          value={summaryLoading ? "..." : teamSummary?.total_level_1 ?? 0}
+        />
+
+        <DashboardCard
+          icon={Layers}
+          title="Level 2 (L2)"
+          value={summaryLoading ? "..." : teamSummary?.total_level_2 ?? 0}
+        />
+
+        <DashboardCard
+          icon={Layers}
+          title="Level 3 (L3)"
+          value={summaryLoading ? "..." : teamSummary?.total_level_3 ?? 0}
+        />
       </div>
+
+      {summaryError && (
+        <p className="text-sm text-destructive">
+          Failed to load team summary.
+        </p>
+      )}
 
       {/* Search & Filter Bar */}
       <Searchbar
@@ -222,3 +264,4 @@ export function TeamPage() {
 }
 
 export default TeamPage;
+

@@ -23,3 +23,9 @@ export interface CategoryQueryDTO {
   limit?: number;
   search?: string;
 }
+
+export interface CategorySummary {
+  total_category: number
+  inactive_category: number
+  active_category: number
+}

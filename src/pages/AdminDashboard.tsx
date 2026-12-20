@@ -293,8 +293,7 @@ const AdminDashboard = () => {
               Failed to load ticket locations.
             </div>
           ) : !ticketsLocation?.points?.length ? (
-            <div className="flex h-80 flex-col items-center justify-center gap-2 text-muted-foreground">
-              <Ticket className="h-8 w-8 opacity-50" />
+            <div className="h-80 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
               <p className="text-sm">
                 No ticket location data available.
               </p>
@@ -374,14 +373,12 @@ const AdminDashboard = () => {
                         <div className="flex items-center gap-2 tabular-nums">
                           {agent.rank <= 3 ? (
                             <Trophy
-                              aria-label={`Rank ${agent.rank}`}
-                              className={`h-4 w-4 shrink-0 ${
-                                agent.rank === 1
-                                  ? 'text-warning'
-                                  : agent.rank === 2
-                                    ? 'text-muted-foreground'
-                                    : 'text-warning/70'
-                              }`}
+                              className={`h-4 w-4 ${agent.rank === 1
+                                ? 'text-warning'
+                                : agent.rank === 2
+                                  ? 'text-muted-foreground'
+                                  : 'text-warning/70'
+                                }`}
                             />
                           ) : (
                             <span className="w-4 text-center text-muted-foreground">

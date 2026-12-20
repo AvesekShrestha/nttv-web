@@ -369,11 +369,22 @@ export const useAcknowledgeTicketMutation = () => {
     onSuccess: (updatedTicket, id) => {
       toast.success("Ticket acknowledged");
 
-      return invalidateTicketQueries(
-        queryClient,
-        id,
-        updatedTicket.current_assignment_id,
-      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["ticket", id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["tickets"],
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.all,
+          refetchType: "all",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["analytics", "performance"],
+        })
+      ]);
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {

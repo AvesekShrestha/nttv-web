@@ -6,8 +6,14 @@ import DashboardCard from "@/components/custom/DashboardCard";
 import DataTable from "@/components/custom/DataTable";
 import { Tag, CheckCircle2, AlertCircle, PlusCircle } from "lucide-react";
 import type { Column } from "@/types/table.type";
-import type { CategoryResponseDTO, CategoryQueryDTO } from "@/types/category.type";
-import { useCategoriesQuery } from "@/api/category.api";
+import type {
+  CategoryResponseDTO,
+  CategoryQueryDTO,
+} from "@/types/category.type";
+import {
+  useCategoriesQuery,
+  useCategorySummary,
+} from "@/api/category.api";
 import { formatDate } from "@/lib/date.formater";
 import { Button } from "@/components/ui/button";
 
@@ -16,8 +22,8 @@ export function CategoryPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-
   const [page, setPage] = useState(1);
+
   const limit = 5;
 
   const queryParams: CategoryQueryDTO = {
@@ -26,14 +32,20 @@ export function CategoryPage() {
     search: searchQuery || undefined,
   };
 
-  const { data: response, isLoading, isError } = useCategoriesQuery(queryParams);
+  const {
+    data: response,
+    isLoading,
+    isError,
+  } = useCategoriesQuery(queryParams);
+
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+  } = useCategorySummary();
 
   const categories = response?.items ?? [];
   const totalCount = response?.total ?? 0;
-
-  // Accurate when total <= limit (single page); reflects only the current page once total > limit
-  const activeCount = categories.filter((c) => c.is_active).length;
-  const inactiveCount = categories.filter((c) => !c.is_active).length;
 
   const filters: FilterConfig[] = [
     {
@@ -51,7 +63,7 @@ export function CategoryPage() {
     },
   ];
 
-  // Client-side filtering for status (fetchCategories currently sends only page, limit, search)
+  // Client-side filtering for status
   const filteredCategories = categories.filter((cat) => {
     if (statusFilter === "true") return cat.is_active === true;
     if (statusFilter === "false") return cat.is_active === false;
@@ -84,14 +96,16 @@ export function CategoryPage() {
       header: "Status",
       cell: (category) => (
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${
-            category.is_active ? "text-success" : "text-muted-foreground"
-          }`}
+          className={`inline-flex items-center gap-2 text-xs font-medium ${category.is_active
+              ? "text-success"
+              : "text-muted-foreground"
+            }`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${
-              category.is_active ? "bg-success" : "bg-muted-foreground/60"
-            }`}
+            className={`w-2 h-2 rounded-full ${category.is_active
+                ? "bg-success"
+                : "bg-muted-foreground/60"
+              }`}
           />
           {category.is_active ? "Active" : "Inactive"}
         </span>
@@ -110,7 +124,10 @@ export function CategoryPage() {
   return (
     <div className="min-h-screen bg-background p-6 lg:p-8 space-y-6 text-foreground transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
-        <h1 className="text-2xl font-bold tracking-tight">Categories Management</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Categories Management
+        </h1>
+
         <Button
           onClick={() => navigate("/dashboard/categories/new")}
           className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 px-4 rounded-lg shadow-sm w-fit"
@@ -120,12 +137,38 @@ export function CategoryPage() {
         </Button>
       </div>
 
-      {/* Metric Cards at the Top */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <DashboardCard icon={Tag} title="Total Categories" value={totalCount} />
-        <DashboardCard icon={CheckCircle2} title="Active Categories" value={activeCount} />
-        <DashboardCard icon={AlertCircle} title="Inactive Categories" value={inactiveCount} />
+        <DashboardCard
+          icon={Tag}
+          title="Total Categories"
+          value={
+            summaryLoading ? "..." : summary?.total_category ?? 0
+          }
+        />
+
+        <DashboardCard
+          icon={CheckCircle2}
+          title="Active Categories"
+          value={
+            summaryLoading ? "..." : summary?.active_category ?? 0
+          }
+        />
+
+        <DashboardCard
+          icon={AlertCircle}
+          title="Inactive Categories"
+          value={
+            summaryLoading ? "..." : summary?.inactive_category ?? 0
+          }
+        />
       </div>
+
+      {summaryError && (
+        <p className="text-sm text-destructive">
+          Failed to load category summary.
+        </p>
+      )}
 
       {/* Search & Filter Bar */}
       <Searchbar
@@ -149,7 +192,9 @@ export function CategoryPage() {
           data={filteredCategories}
           pagination={paginationData}
           onPageChange={(newPage) => setPage(newPage)}
-          onRowClick={(category) => navigate(`/dashboard/categories/${category.id}`)}
+          onRowClick={(category) =>
+            navigate(`/dashboard/categories/${category.id}`)
+          }
           getRowId={(category) => category.id}
           isLoading={isLoading}
           emptyMessage="No categories found matching your criteria"

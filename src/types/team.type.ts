@@ -49,3 +49,10 @@ export interface TeamQueryDTO {
 export interface BulkTeamRequestDTO {
   team_ids: string[];
 }
+
+export interface TeamSummary {
+  total_team: number
+  total_level_1: number
+  total_level_2: number
+  total_level_3: number
+}

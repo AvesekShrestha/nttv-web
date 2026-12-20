@@ -16,6 +16,7 @@ import type {
   TeamUpdateDTO,
   TeamQueryDTO,
   BulkTeamRequestDTO,
+  TeamSummary,
 } from "@/types/team.type";
 
 import type { PaginatedResponse } from "@/types/pagination.type";
@@ -113,6 +114,10 @@ export const useCreateTeamMutation = () => {
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
       });
+
+      queryClient.invalidateQueries({
+        queryKey: ["teams", "summary"],
+      });
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
@@ -179,6 +184,10 @@ export const useDeleteTeamMutation = () => {
 
       queryClient.invalidateQueries({
         queryKey: ["teams", "list"],
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ["teams", "summary"],
       });
 
       queryClient.removeQueries({
@@ -269,3 +278,16 @@ export const useRemoveTeamMemberMutation = () => {
     },
   });
 };
+
+export const fetchTeamSummary = async (): Promise<TeamSummary> => {
+  const response = await api.get<TeamSummary>(`/api/v1/team/summary`);
+  return response.data;
+};
+
+export const useTeamSummary = () => {
+  return useQuery({
+    queryKey: ["teams", "summary"],
+    queryFn: () => fetchTeamSummary(),
+  });
+};
+
