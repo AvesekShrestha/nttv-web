@@ -190,8 +190,8 @@ export function ReassignmentModal({
 
     const currentLbl = rankToLevelMap[currentRank] ?? "L1";
 
-    // L3 is the highest tier — neither forward nor escalate is allowed from L3
-    if (currentRank >= MAX_TEAM_LEVEL) {
+    // L3 is the highest tier — escalation is blocked, peer forwarding is still allowed
+    if (action === "escalate" && currentRank >= MAX_TEAM_LEVEL) {
       return {
         currentLevelLabel: currentLbl,
         targetLevelLabel: null,
@@ -199,7 +199,7 @@ export function ReassignmentModal({
       };
     }
 
-    // Forward: strictly same level (L1 -> L1, L2 -> L2 — never downgrades)
+    // Forward: strictly same level (L1 -> L1, L2 -> L2, L3 -> L3 — never downgrades)
     // Escalate: strictly +1 level (L1 -> L2, L2 -> L3 — never skips levels)
     const targetRank = action === "forward" ? currentRank : currentRank + 1;
     const targetLbl = rankToLevelMap[targetRank] ?? null;
@@ -328,7 +328,7 @@ export function ReassignmentModal({
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 isEscalate
-                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/20"
+                  ? "bg-warning/10 text-amber-700 dark:text-warning ring-1 ring-warning/25"
                   : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/20"
               }`}
             >
@@ -348,7 +348,7 @@ export function ReassignmentModal({
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ring-1 ${
                       isEscalate
-                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-rose-500/20"
+                        ? "bg-warning/10 text-amber-700 dark:text-warning ring-warning/25"
                         : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 ring-indigo-500/20"
                     }`}
                   >
@@ -390,7 +390,11 @@ export function ReassignmentModal({
                   ? `Filter ${targetLevelLabel} teams or staff members...`
                   : "Search teams or staff members..."
               }
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className={`w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                isEscalate
+                  ? "focus:ring-warning/20 focus:border-warning"
+                  : "focus:ring-indigo-500/20 focus:border-indigo-500"
+              }`}
             />
           </div>
         </div>
@@ -399,7 +403,11 @@ export function ReassignmentModal({
         <div className="flex-1 overflow-y-auto p-5 space-y-2.5">
           {loadingData ? (
             <div className="flex flex-col items-center justify-center py-14 text-xs text-slate-500 dark:text-slate-400 gap-2.5">
-              <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+              <div
+                className={`w-5 h-5 border-2 border-t-transparent rounded-full animate-spin ${
+                  isEscalate ? "border-warning" : "border-indigo-500"
+                }`}
+              />
               <span>Loading eligible teams...</span>
             </div>
           ) : filteredTeams.length === 0 ? (
@@ -435,7 +443,7 @@ export function ReassignmentModal({
                   className={`rounded-xl border transition-all overflow-hidden ${
                     isTeamSelected
                       ? isEscalate
-                        ? "border-rose-500/40 bg-rose-500/[0.02] dark:bg-rose-500/[0.03] shadow-xs"
+                        ? "border-warning/40 bg-warning/[0.03] dark:bg-warning/[0.05] shadow-xs"
                         : "border-indigo-500/40 bg-indigo-500/[0.02] dark:bg-indigo-500/[0.03] shadow-xs"
                       : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700"
                   }`}
@@ -461,7 +469,11 @@ export function ReassignmentModal({
                           type="checkbox"
                           checked={isTeamSelected}
                           onChange={() => toggleTeamSelection(team)}
-                          className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                          className={`w-4 h-4 rounded border-slate-300 dark:border-slate-700 cursor-pointer shrink-0 ${
+                            isEscalate
+                              ? "accent-amber-600 focus:ring-warning"
+                              : "accent-indigo-600 focus:ring-indigo-500"
+                          }`}
                         />
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {team.name}
@@ -477,7 +489,7 @@ export function ReassignmentModal({
                         <span
                           className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-full ring-1 ${
                             isEscalate
-                              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-rose-500/20"
+                              ? "bg-warning/10 text-amber-700 dark:text-warning ring-warning/25"
                               : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 ring-indigo-500/20"
                           }`}
                         >
@@ -524,7 +536,11 @@ export function ReassignmentModal({
                                   onChange={() =>
                                     toggleAgentSelection(team, member.user_id)
                                   }
-                                  className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                                  className={`w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 cursor-pointer shrink-0 ${
+                                    isEscalate
+                                      ? "accent-amber-600 focus:ring-warning"
+                                      : "accent-indigo-600 focus:ring-indigo-500"
+                                  }`}
                                 />
                                 <div className="w-6 h-6 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold flex items-center justify-center shrink-0">
                                   {displayName.slice(0, 2).toUpperCase()}
@@ -582,10 +598,10 @@ export function ReassignmentModal({
               type="button"
               onClick={handleConfirm}
               disabled={isLoading || selectedTeamCount === 0}
-              className={`gap-1.5 text-xs h-8.5 px-4 rounded-lg text-white font-medium shadow-xs cursor-pointer ${
+              className={`gap-1.5 text-xs h-8.5 px-4 rounded-lg font-medium shadow-xs cursor-pointer ${
                 isEscalate
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-indigo-600 hover:bg-indigo-700"
+                  ? "bg-amber-700 hover:bg-amber-800 text-white dark:bg-warning dark:hover:bg-amber-400 dark:text-slate-950"
+                  : "bg-indigo-600 hover:bg-indigo-700 text-white"
               }`}
             >
               <Check className="w-3.5 h-3.5" />

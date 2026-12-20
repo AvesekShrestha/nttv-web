@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/date.formater";
 import { copyTextToClipboard } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
-import type { TeamDetailResponseDTO, TeamLevel } from "@/types/team.type";
+import type { TeamDetailResponseDTO } from "@/types/team.type";
 
 const inputClass =
   "w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:opacity-60";
@@ -71,9 +71,8 @@ export function TeamDetailPage() {
   const [editForm, setEditForm] = useState<{
     name: string;
     description: string;
-    level: TeamLevel;
     category_id: string;
-  }>({ name: "", description: "", level: "L1", category_id: "" });
+  }>({ name: "", description: "", category_id: "" });
 
   useEffect(() => {
     setCopiedId(false);
@@ -121,7 +120,10 @@ export function TeamDetailPage() {
     [assignedMembers],
   );
   const availableUsers = (availableUsersData?.items ?? []).filter(
-    (u) => !assignedIds.has(normId(u.id)),
+    (u) =>
+      !assignedIds.has(normId(u.id)) &&
+      u.role?.toUpperCase() === "AGENT" &&
+      u.level === team?.level,
   );
 
   const categoryOptions = categories.filter(
@@ -151,7 +153,6 @@ export function TeamDetailPage() {
     setEditForm({
       name: team.name,
       description: team.description || "",
-      level: team.level,
       category_id: team.category_id ?? "",
     });
     setIsEditOpen(true);
@@ -159,15 +160,14 @@ export function TeamDetailPage() {
 
   const handleUpdateTeam = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!id || !editForm.name.trim()) return;
+    if (!isAdmin || !id || !editForm.name.trim() || !editForm.category_id) return;
     try {
       await updateTeamMutation.mutateAsync({
         id,
         payload: {
           name: editForm.name.trim(),
           description: editForm.description.trim(),
-          level: editForm.level,
-          category_id: editForm.category_id || null,
+          category_id: editForm.category_id,
         },
       });
       setIsEditOpen(false);
@@ -177,7 +177,7 @@ export function TeamDetailPage() {
   };
 
   const handleDeleteTeam = async () => {
-    if (!id) return;
+    if (!isAdmin || !id) return;
     try {
       await deleteTeamMutation.mutateAsync(id);
       setIsDeleteOpen(false);
@@ -188,7 +188,7 @@ export function TeamDetailPage() {
   };
 
   const handleMemberChange = async (action: "add" | "remove", memberId: string) => {
-    if (!id) return;
+    if (!isAdmin || !id) return;
     try {
       const mutation = action === "add" ? addMemberMutation : removeMemberMutation;
       await mutation.mutateAsync({ teamId: id, memberId });
@@ -270,22 +270,24 @@ export function TeamDetailPage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={openEditModal} className="h-8 gap-1.5 rounded-lg border-border bg-card px-3 text-xs hover:bg-muted">
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsDeleteOpen(true)}
-                  className="h-8 gap-1.5 rounded-lg border-destructive/20 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15 hover:text-destructive dark:hover:bg-destructive/20"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete
-                </Button>
-              </div>
+              {isAdmin && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={openEditModal} className="h-8 gap-1.5 rounded-lg border-border bg-card px-3 text-xs hover:bg-muted">
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsDeleteOpen(true)}
+                    className="h-8 gap-1.5 rounded-lg border-destructive/20 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15 hover:text-destructive dark:hover:bg-destructive/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-border/70 pt-3.5 font-mono text-[11px] text-muted-foreground">
@@ -382,17 +384,19 @@ export function TeamDetailPage() {
 
                       <div className="flex shrink-0 items-center justify-between gap-3 pl-11 sm:justify-end sm:pl-0">
                         <StatusBadge active={member.is_active} small />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={removeMemberMutation.isPending}
-                          onClick={() => void handleMemberChange("remove", member.user_id)}
-                          className="h-7 rounded-lg border border-destructive/20 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <UserMinus className="mr-1 h-3 w-3" />
-                          Remove
-                        </Button>
+                        {isAdmin && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={removeMemberMutation.isPending}
+                            onClick={() => void handleMemberChange("remove", member.user_id)}
+                            className="h-7 rounded-lg border border-destructive/20 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <UserMinus className="mr-1 h-3 w-3" />
+                            Remove
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );
@@ -402,85 +406,87 @@ export function TeamDetailPage() {
           </div>
 
           {/* Available Agents */}
-          <div className="space-y-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-6">
-            <div className="flex flex-col justify-between gap-3 border-b border-border pb-3 sm:flex-row sm:items-center">
-              <div className="min-w-0">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Available {team.level} Agents
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Eligible unassigned agents matching level {team.level}.
-                </p>
+          {isAdmin && (
+            <div className="space-y-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-6">
+              <div className="flex flex-col justify-between gap-3 border-b border-border pb-3 sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Available {team.level} Agents
+                  </h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Eligible unassigned agents matching level {team.level}.
+                  </p>
+                </div>
+
+                <div className="relative w-full shrink-0 sm:w-64">
+                  <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="text"
+                    placeholder="Search by username..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-background py-1.5 pl-9 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
+                  />
+                </div>
               </div>
 
-              <div className="relative w-full shrink-0 sm:w-64">
-                <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search by username..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-background py-1.5 pl-9 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
-                />
-              </div>
-            </div>
-
-            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-muted/30">
-              {isUsersLoading ? (
-                <div className="p-8 text-center font-mono text-xs text-muted-foreground">
-                  Querying available agents...
-                </div>
-              ) : availableUsers.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 p-8 text-center text-xs text-muted-foreground">
-                  <Users className="h-8 w-8 text-muted-foreground/40" />
-                  No available agents found matching the criteria.
-                </div>
-              ) : (
-                availableUsers.map((user) => (
-                  <div
-                    key={user.id}
-                    className="flex flex-col justify-between gap-3 p-3.5 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:p-4"
-                  >
-                    <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-bold">
-                        {user.username.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="truncate text-xs font-semibold">{user.username}</span>
-                          <span className="break-all font-mono text-[10px] text-muted-foreground">
-                            ({user.id})
-                          </span>
-                        </div>
-                        <p className="text-[11px] capitalize text-muted-foreground">
-                          {user.role} • Level {user.level}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 justify-end pl-11 sm:pl-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={addMemberMutation.isPending}
-                        onClick={() => void handleMemberChange("add", user.id)}
-                        className="h-7 gap-1.5 rounded-lg border-border bg-muted px-3 text-xs hover:border-primary hover:bg-primary hover:text-primary-foreground"
-                      >
-                        <UserPlus className="h-3.5 w-3.5" />
-                        Add
-                      </Button>
-                    </div>
+              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-muted/30">
+                {isUsersLoading ? (
+                  <div className="p-8 text-center font-mono text-xs text-muted-foreground">
+                    Querying available agents...
                   </div>
-                ))
-              )}
+                ) : availableUsers.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 p-8 text-center text-xs text-muted-foreground">
+                    <Users className="h-8 w-8 text-muted-foreground/40" />
+                    No available agents found matching the criteria.
+                  </div>
+                ) : (
+                  availableUsers.map((user) => (
+                    <div
+                      key={user.id}
+                      className="flex flex-col justify-between gap-3 p-3.5 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:p-4"
+                    >
+                      <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-bold">
+                          {user.username.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="truncate text-xs font-semibold">{user.username}</span>
+                            <span className="break-all font-mono text-[10px] text-muted-foreground">
+                              ({user.id})
+                            </span>
+                          </div>
+                          <p className="text-[11px] capitalize text-muted-foreground">
+                            {user.role} • Level {user.level}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 justify-end pl-11 sm:pl-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={addMemberMutation.isPending}
+                          onClick={() => void handleMemberChange("add", user.id)}
+                          className="h-7 gap-1.5 rounded-lg border-border bg-muted px-3 text-xs hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                          Add
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
       {/* Edit Modal */}
-      {isEditOpen && (
+      {isAdmin && isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div
             role="dialog"
@@ -511,6 +517,7 @@ export function TeamDetailPage() {
                   id="team-name"
                   type="text"
                   required
+                  maxLength={50}
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   className={inputClass}
@@ -524,6 +531,7 @@ export function TeamDetailPage() {
                 <textarea
                   id="team-desc"
                   rows={3}
+                  maxLength={400}
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                   className={inputClass}
@@ -535,18 +543,14 @@ export function TeamDetailPage() {
                   <label htmlFor="team-level" className="text-xs font-medium text-muted-foreground">
                     Level
                   </label>
-                  <select
+                  <input
                     id="team-level"
-                    value={editForm.level}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, level: e.target.value as TeamLevel })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="L1">L1</option>
-                    <option value="L2">L2</option>
-                    <option value="L3">L3</option>
-                  </select>
+                    type="text"
+                    value={team.level}
+                    disabled
+                    readOnly
+                    className={`${inputClass} cursor-not-allowed`}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
@@ -555,14 +559,17 @@ export function TeamDetailPage() {
                   </label>
                   <select
                     id="team-category"
+                    required
                     value={editForm.category_id}
                     disabled={isCategoriesLoading}
                     onChange={(e) => setEditForm({ ...editForm, category_id: e.target.value })}
                     className={inputClass}
                   >
-                    <option value="">
-                      {isCategoriesLoading ? "Loading categories..." : "No category"}
-                    </option>
+                    {!editForm.category_id && (
+                      <option value="" disabled>
+                        {isCategoriesLoading ? "Loading categories..." : "Select a category"}
+                      </option>
+                    )}
                     {!hasCurrentCategoryOption && (
                       <option value={editForm.category_id}>
                         {category?.name || editForm.category_id}
@@ -603,7 +610,7 @@ export function TeamDetailPage() {
       )}
 
       {/* Delete Modal */}
-      {isDeleteOpen && (
+      {isAdmin && isDeleteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div
             role="dialog"

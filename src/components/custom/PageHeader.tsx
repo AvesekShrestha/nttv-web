@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 export interface PageHeaderProps {
   title: ReactNode;
   subtitle?: ReactNode;
+  /** Keep the second skeleton line when subtitle is loaded dynamically (undefined while loading) */
+  subtitleSkeleton?: boolean;
   badge?: ReactNode;
   /** Optional icon tile or avatar rendered beside the title */
   leading?: ReactNode;
@@ -29,6 +31,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   title,
   subtitle,
+  subtitleSkeleton = false,
   badge,
   leading,
   breadcrumbs,
@@ -44,6 +47,18 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   const navigate = useNavigate();
+  const [showSkeleton, setShowSkeleton] = useState(false);
+
+  if (!isLoading && showSkeleton) {
+    setShowSkeleton(false);
+  }
+
+  useEffect(() => {
+    if (!isLoading) return;
+
+    const timer = window.setTimeout(() => setShowSkeleton(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
 
   const hasBreadcrumbs = Boolean(breadcrumbs && breadcrumbs.length > 0);
   const parentCrumb =
@@ -51,6 +66,7 @@ export function PageHeader({
       ? breadcrumbs[breadcrumbs.length - 2]
       : undefined;
   const hasBack = showBack || Boolean(onBack);
+  const showSubtitleSkeleton = Boolean(subtitle || subtitleSkeleton);
 
   const resolvedBackLabel =
     backLabel ?? (parentCrumb ? `Back to ${parentCrumb.label}` : "Go back");
@@ -105,12 +121,21 @@ export function PageHeader({
             <div className="min-w-0 flex-1">
               {isLoading ? (
                 <div
-                  className="space-y-2 py-0.5"
                   aria-busy="true"
                   aria-live="polite"
+                  className={cn(
+                    "transition-opacity duration-150",
+                    showSkeleton ? "opacity-100" : "opacity-0",
+                  )}
                 >
-                  <div className="h-6 w-52 max-w-full animate-pulse rounded-md bg-muted" />
-                  <div className="h-3.5 w-36 max-w-full animate-pulse rounded-md bg-muted/70" />
+                  <div className="flex h-[22.5px] items-center sm:h-[25px]">
+                    <div className="h-5 w-52 max-w-full animate-pulse rounded-md bg-muted sm:h-5.5" />
+                  </div>
+                  {showSubtitleSkeleton && (
+                    <div className="mt-0.5 flex h-[19.5px] items-center">
+                      <div className="h-3.5 w-36 max-w-full animate-pulse rounded-md bg-muted/70" />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <>
@@ -118,7 +143,7 @@ export function PageHeader({
                     <h1
                       title={typeof title === "string" ? title : undefined}
                       className={cn(
-                        "min-w-0 wrap-break-word text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl",
+                        "min-w-0 wrap-break-word text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl sm:leading-tight",
                         sticky && "lg:truncate",
                       )}
                     >

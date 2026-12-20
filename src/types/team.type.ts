@@ -15,10 +15,9 @@ export interface TeamCreateDTO {
 }
 
 export interface TeamUpdateDTO {
-  name?: string | null;
-  description?: string | null;
-  category_id?: string | null;
-  level?: TeamLevel | null;
+  name: string | null;
+  description: string | null;
+  category_id: string | null;
 }
 
 export interface TeamResponseDTO {

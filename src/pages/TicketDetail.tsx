@@ -98,7 +98,11 @@ const TicketDetail = () => {
     { label: "Dashboard", to: "/dashboard" },
     { label: ticketsLabel, to: "/dashboard/tickets" },
     {
-      label: ticket ? `#${ticket.id}` : isLoading ? "Loading..." : "Not Found",
+      label: ticket
+        ? `#${ticket.id}`
+        : isLoading && id
+          ? `#${id}`
+          : "Not Found",
     },
   ];
 
@@ -198,7 +202,7 @@ const TicketDetail = () => {
     isAgent &&
     !isCompleted &&
     !isEligibilityLoading &&
-    (canClaim || isAcknowledged);
+    (canClaim || (isAcknowledged && isResponsibleAgent));
 
   // Validate ticket location.
   const validLocation =
@@ -366,6 +370,7 @@ const TicketDetail = () => {
                   isAcknowledged={isAcknowledged}
                   isCompleted={isCompleted}
                   isAtMaxTeamLevel={isAtMaxTeamLevel}
+                  onSuccessNavigateBack={false}
                 />
               </section>
             )}
