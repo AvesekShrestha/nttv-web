@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { ReassignmentModal } from "@/components/custom/ReassignmentModal";
 import type { SelectedTeamAssignment } from "@/components/custom/ReassignmentModal";
 
+const EMPTY_SELECTIONS: SelectedTeamAssignment[] = [];
+
 interface TicketActionsProps {
   ticketId: string;
   categoryId: string;
@@ -42,9 +44,6 @@ export function TicketActions({
 
   const [actionModal, setActionModal] = useState<"forward" | "escalate" | null>(
     null,
-  );
-  const [selectedTeams, setSelectedTeams] = useState<SelectedTeamAssignment[]>(
-    [],
   );
 
   const acknowledgeMutation = useAcknowledgeTicketMutation();
@@ -79,7 +78,6 @@ export function TicketActions({
       {
         onSuccess: () => {
           setActionModal(null);
-          setSelectedTeams([]);
           handleAfterSuccess();
         },
       },
@@ -94,7 +92,7 @@ export function TicketActions({
     <>
       {canClaim ? (
         <div className="space-y-2.5">
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             You are eligible to claim this ticket. Acknowledge it to take
             ownership.
           </p>
@@ -106,9 +104,9 @@ export function TicketActions({
               })
             }
             disabled={acknowledgeMutation.isPending}
-            className="w-full gap-1.5 bg-success hover:bg-success/90 text-primary-foreground dark:text-background font-medium text-xs h-9 rounded-lg shadow-xs"
+            className="h-9 w-full gap-1.5 rounded-lg bg-success text-xs font-medium text-primary-foreground shadow-xs hover:bg-success/90 dark:text-background"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {acknowledgeMutation.isPending
               ? "Acknowledging..."
               : "Acknowledge Ticket"}
@@ -124,9 +122,9 @@ export function TicketActions({
               })
             }
             disabled={completeMutation.isPending}
-            className="w-full gap-1.5 bg-success hover:bg-success/90 text-primary-foreground dark:text-background font-medium text-xs h-9 rounded-lg shadow-xs"
+            className="h-9 w-full gap-1.5 rounded-lg bg-success text-xs font-medium text-primary-foreground shadow-xs hover:bg-success/90 dark:text-background"
           >
-            <CheckCheck className="w-3.5 h-3.5" />
+            <CheckCheck className="h-3.5 w-3.5" />
             {completeMutation.isPending
               ? "Completing..."
               : "Mark as Completed"}
@@ -141,13 +139,10 @@ export function TicketActions({
               type="button"
               variant="outline"
               disabled={completeMutation.isPending}
-              onClick={() => {
-                setSelectedTeams([]);
-                setActionModal("forward");
-              }}
-              className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-muted dark:hover:bg-muted text-foreground"
+              onClick={() => setActionModal("forward")}
+              className="h-8 gap-1.5 rounded-lg border-border bg-card text-xs text-foreground hover:bg-muted"
             >
-              <Share2 className="w-3.5 h-3.5 text-primary" />
+              <Share2 className="h-3.5 w-3.5 text-primary" />
               Forward
             </Button>
 
@@ -156,13 +151,10 @@ export function TicketActions({
                 type="button"
                 variant="outline"
                 disabled={completeMutation.isPending}
-                onClick={() => {
-                  setSelectedTeams([]);
-                  setActionModal("escalate");
-                }}
-                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-warning/10 hover:border-warning/40 hover:text-foreground dark:hover:bg-warning/15 text-foreground"
+                onClick={() => setActionModal("escalate")}
+                className="h-8 gap-1.5 rounded-lg border-border bg-card text-xs text-foreground hover:border-warning/40 hover:bg-warning/10 hover:text-foreground dark:hover:bg-warning/15"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-warning" />
+                <TrendingUp className="h-3.5 w-3.5 text-warning" />
                 Escalate
               </Button>
             )}
@@ -175,7 +167,6 @@ export function TicketActions({
         onClose={() => {
           if (!isActionPending) {
             setActionModal(null);
-            setSelectedTeams([]);
           }
         }}
         onSubmit={handleModalSubmit}
@@ -183,7 +174,7 @@ export function TicketActions({
         action={actionModal ?? "forward"}
         categoryId={categoryId}
         currentTeamIds={currentTeamIds}
-        initialSelections={selectedTeams}
+        initialSelections={EMPTY_SELECTIONS}
         isLoading={isActionPending}
       />
     </>

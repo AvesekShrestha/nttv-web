@@ -151,8 +151,6 @@
     @apply font-sans;
     min-width: 320px;
     min-height: 100%;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
   }
 
   body {
@@ -304,7 +302,7 @@
   background: currentColor;
   opacity: 0.35;
   transform-origin: left center;
-  animation: sonner-timer 4000ms linear forwards;
+  animation: sonner-timer 2000ms linear forwards;
   pointer-events: none;
 }
 

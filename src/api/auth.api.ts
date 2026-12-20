@@ -99,7 +99,6 @@ export const useLoginMutation = () => {
     mutationFn: login,
 
     onSuccess: async () => {
-      toast.success("Login successful");
 
       await queryClient.invalidateQueries({
         queryKey: ["auth"],
@@ -108,7 +107,6 @@ export const useLoginMutation = () => {
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(getApiErrorMessage(err, "Failed to login"));
     },
   });
 };
@@ -118,11 +116,9 @@ export const useRegisterMutation = () => {
     mutationFn: register,
 
     onSuccess: () => {
-      toast.success("Registration successful");
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(getApiErrorMessage(err, "Failed to register"));
     },
   });
 };
@@ -134,7 +130,6 @@ export const useLogoutMutation = () => {
     mutationFn: logout,
 
     onSuccess: () => {
-      toast.success("Logged out successfully");
       queryClient.clear();
     },
 
@@ -149,11 +144,9 @@ export const useResendOtpMutation = () => {
     mutationFn: resendOtp,
 
     onSuccess: () => {
-      toast.success("OTP sent successfully");
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(getApiErrorMessage(err, "Failed to resend OTP"));
     },
   });
 };
@@ -177,15 +170,9 @@ export const useForgotPasswordMutation = () => {
     mutationFn: forgotPassword,
 
     onSuccess: () => {
-      toast.success(
-        "If an account exists for that email, we've sent a verification code.",
-      );
     },
 
     onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(
-        getApiErrorMessage(err, "Failed to request password reset"),
-      );
     },
   });
 };
@@ -194,12 +181,5 @@ export const useResetPasswordMutation = () => {
   return useMutation({
     mutationFn: resetPassword,
 
-    onSuccess: () => {
-      toast.success("Password updated. You can now sign in.");
-    },
-
-    onError: (err: AxiosError<ApiErrorResponse>) => {
-      toast.error(getApiErrorMessage(err, "Failed to reset password"));
-    },
   });
 };

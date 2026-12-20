@@ -51,13 +51,8 @@ const TicketDetail = () => {
 
   const currentUser = useAuthStore((state) => state.user);
 
-  const [copiedId, setCopiedId] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    setCopiedId(false);
-    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-  }, [id]);
 
   useEffect(() => {
     return () => {
@@ -110,9 +105,9 @@ const TicketDetail = () => {
     const ok = await copyTextToClipboard(ticketId);
     if (!ok) return;
 
-    setCopiedId(true);
+    setCopiedId(ticketId);
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(() => setCopiedId(false), 1500);
+    copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1500);
   };
 
   if (isLoading) {
@@ -256,8 +251,23 @@ const TicketDetail = () => {
 
           {/* Right Sidebar (sticky on desktop) */}
           <aside className="order-2 flex min-w-0 flex-col gap-5 sm:gap-6 lg:order-none lg:sticky lg:top-24 lg:col-start-3 lg:row-span-4 lg:row-start-1">
+            {showAgentActionCard && (
+              <section className="rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5">
+                <TicketActions
+                  ticketId={ticket.id}
+                  categoryId={ticket.category_id}
+                  currentTeamIds={currentTeamIds}
+                  canClaim={canClaim}
+                  isAcknowledged={isAcknowledged}
+                  isCompleted={isCompleted}
+                  isAtMaxTeamLevel={isAtMaxTeamLevel}
+                  onSuccessNavigateBack={false}
+                />
+              </section>
+            )}
+
             {/* Ticket Details / Properties */}
-            <section className="order-1 divide-y divide-border rounded-xl border border-border bg-card text-card-foreground shadow-xs lg:order-1">
+            <section className="divide-y divide-border rounded-xl border border-border bg-card text-card-foreground shadow-xs">
               <div className="px-4 py-3.5 sm:px-5">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Ticket Details
@@ -279,11 +289,15 @@ const TicketDetail = () => {
                     <button
                       type="button"
                       onClick={() => handleCopyTicketId(ticket.id)}
-                      aria-label={copiedId ? "Ticket ID copied" : "Copy ticket ID"}
+                      aria-label={
+                        copiedId === ticket.id
+                          ? "Ticket ID copied"
+                          : "Copy ticket ID"
+                      }
                       title="Copy Ticket ID"
                       className="shrink-0 rounded-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {copiedId ? (
+                      {copiedId === ticket.id ? (
                         <Check className="h-3.5 w-3.5 text-success" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
@@ -351,7 +365,7 @@ const TicketDetail = () => {
               </div>
             </section>
 
-            <div className="order-3 min-w-0 lg:order-2">
+            <div className="min-w-0">
               <TicketAssignment
                 assignment={assignment}
                 assignmentId={ticket.current_assignment_id}
@@ -359,21 +373,6 @@ const TicketDetail = () => {
                 isError={isAssignmentError}
               />
             </div>
-
-            {showAgentActionCard && (
-              <section className="order-2 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5 lg:order-3">
-                <TicketActions
-                  ticketId={ticket.id}
-                  categoryId={ticket.category_id}
-                  currentTeamIds={currentTeamIds}
-                  canClaim={canClaim}
-                  isAcknowledged={isAcknowledged}
-                  isCompleted={isCompleted}
-                  isAtMaxTeamLevel={isAtMaxTeamLevel}
-                  onSuccessNavigateBack={false}
-                />
-              </section>
-            )}
           </aside>
         </div>
       </div>

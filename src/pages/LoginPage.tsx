@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Radio } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 
+import ntcLogo from "../assets/ntc_logo.png";
 import { useAuthStore } from "../store/auth.store";
 import { AuthLayout } from "@/components/custom/AuthLayout";
 import { ErrorAlert } from "@/components/custom/ErrorAlert";
@@ -24,6 +25,11 @@ export function LoginPage() {
 
     setError("");
 
+    if (!password.trim()) {
+      setError("Password cannot be empty or whitespace only.");
+      return;
+    }
+
     try {
       await login({ email: email.trim(), password });
       navigate("/dashboard", { replace: true });
@@ -40,8 +46,12 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <div className="space-y-2 text-center lg:text-left">
-        <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary lg:hidden">
-          <Radio className="h-6 w-6" />
+        <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 lg:hidden">
+          <img
+            src={ntcLogo}
+            alt="NTC logo"
+            className="h-8 w-8 object-contain"
+          />
         </div>
 
         <h2 className="text-2xl font-bold tracking-tight text-foreground">

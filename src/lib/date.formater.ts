@@ -1,6 +1,7 @@
 export function formatDateTime(
   date?: string | null,
-  fallback = "N/A"
+  fallback = "N/A",
+  options?: Intl.DateTimeFormatOptions
 ): string {
   if (!date) return fallback;
 
@@ -10,7 +11,7 @@ export function formatDateTime(
     return fallback;
   }
 
-  return parsedDate.toLocaleString();
+  return parsedDate.toLocaleString(undefined, options);
 }
 
 export function formatDate(
@@ -26,6 +27,36 @@ export function formatDate(
   }
 
   return parsedDate.toLocaleDateString();
+}
+
+export function formatRelativeTime(
+  date?: string | null,
+  now = Date.now(),
+  fallback = "N/A"
+): string {
+  if (!date) return fallback;
+
+  const timestamp = new Date(date).getTime();
+
+  if (Number.isNaN(timestamp)) {
+    return fallback;
+  }
+
+  const seconds = Math.floor((now - timestamp) / 1000);
+
+  if (seconds < 60) return "Just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+
+  const sameYear =
+    new Date(timestamp).getFullYear() === new Date(now).getFullYear();
+
+  return new Date(timestamp).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
 }
 
 export function formatRelativeDeadline(

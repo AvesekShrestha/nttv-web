@@ -17,7 +17,7 @@ export function DashboardLayout() {
         </div>
       </SidebarInset>
 
-      <Toaster position="top-right" />
+      <Toaster position="top-right" duration={2000} />
     </SidebarProvider>
   );
 }

@@ -88,9 +88,10 @@ export interface AgentScoreHistoryQueryDTO {
 }
 
 export interface ActivityScoreBreakdownDTO {
+  ticket_id: string;
   activity_type: string;
   total_points: number;
-  occurred_at: string; // <-- added
+  occurred_at: string;
 }
 
 export interface AgentScoreHistoryDTO {

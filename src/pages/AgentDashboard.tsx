@@ -17,9 +17,20 @@ import {
   useAgentScoreHistoryQuery,
   useLeaderboardQuery,
 } from "@/api/analytics.api";
+import { formatDateTime } from "@/lib/date.formater";
 
 const LEADERBOARD_QUERY = {};
 const SCORE_HISTORY_QUERY = {};
+
+const HIDDEN_SCROLLBAR_CLASS =
+  "overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
+
+const SCORE_ACTIVITY_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
 
 const ACTIVITY_LABELS: Record<string, string> = {
   ACKNOWLEDGED: "Ticket Acknowledged",
@@ -27,6 +38,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   RESOLVED: "Ticket Resolved",
   FORWARDED: "Ticket Forwarded",
   ESCALATED: "Ticket Escalated",
+  SLA_BREACHED: "SLA Breached",
   ACKNOWLEDGMENT_SLA_BREACHED: "Acknowledgment SLA Breached",
   RESOLUTION_SLA_BREACHED: "Resolution SLA Breached",
 };
@@ -48,18 +60,6 @@ function toTimestamp(value?: string): number {
   if (!value) return 0;
   const ms = new Date(value).getTime();
   return Number.isNaN(ms) ? 0 : ms;
-}
-
-function formatDateTime(value?: string): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function calculateSlaCompliance(
@@ -130,23 +130,20 @@ export function AgentDashboard() {
     [leaderboard]
   );
 
-  const topAgents = useMemo(
-    () => sortedLeaderboard.slice(0, 5),
-    [sortedLeaderboard]
-  );
-
   const currentAgentEntry = useMemo(() => {
     if (!agentId) return undefined;
-    const inTop = topAgents.some((entry) => entry.agent_id === agentId);
-    if (inTop) return undefined;
+    const inTopFive = sortedLeaderboard
+      .slice(0, 5)
+      .some((entry) => entry.agent_id === agentId);
+    if (inTopFive) return undefined;
     return sortedLeaderboard.find((entry) => entry.agent_id === agentId);
-  }, [agentId, topAgents, sortedLeaderboard]);
+  }, [agentId, sortedLeaderboard]);
 
   const recentActivities = useMemo(
     () =>
-      [...(scoreHistory?.activity_breakdown ?? [])]
-        .sort((a, b) => toTimestamp(b.occurred_at) - toTimestamp(a.occurred_at))
-        .slice(0, 8),
+      [...(scoreHistory?.activity_breakdown ?? [])].sort(
+        (a, b) => toTimestamp(b.occurred_at) - toTimestamp(a.occurred_at)
+      ),
     [scoreHistory?.activity_breakdown]
   );
 
@@ -291,23 +288,27 @@ export function AgentDashboard() {
           <div className="px-6 pt-6 pb-4 border-b border-border">
             <h2 className="text-base font-semibold">Agent Leaderboard</h2>
             <p className="text-xs text-muted-foreground mt-1">
-              Top 5 agents ranked by total points
+              Agents ranked by total points
             </p>
           </div>
 
-          {topAgents.length === 0 ? (
+          {sortedLeaderboard.length === 0 ? (
             <p className="text-sm text-muted-foreground py-10 text-center">
               No leaderboard data available.
             </p>
           ) : (
-            <div className="divide-y divide-border">
-              {topAgents.map(renderLeaderboardRow)}
+            <>
+              <div
+                className={`max-h-[265px] ${HIDDEN_SCROLLBAR_CLASS} divide-y divide-border`}
+              >
+                {sortedLeaderboard.map(renderLeaderboardRow)}
+              </div>
               {currentAgentEntry && (
                 <div className="border-t-2 border-dashed border-border">
                   {renderLeaderboardRow(currentAgentEntry)}
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
 
@@ -330,7 +331,9 @@ export function AgentDashboard() {
               No score activity available.
             </p>
           ) : (
-            <div className="w-full divide-y divide-border">
+            <div
+              className={`w-full max-h-[335px] ${HIDDEN_SCROLLBAR_CLASS} divide-y divide-border`}
+            >
               {recentActivities.map((item, idx) => {
                 const pointsColor =
                   item.total_points < 0
@@ -338,22 +341,25 @@ export function AgentDashboard() {
                     : item.total_points > 0
                       ? "text-success"
                       : "text-muted-foreground";
-                const formattedTime = formatDateTime(item.occurred_at);
+                const formattedTime = formatDateTime(
+                  item.occurred_at,
+                  "",
+                  SCORE_ACTIVITY_DATE_OPTIONS
+                );
 
                 return (
                   <div
-                    key={`${item.activity_type}-${item.occurred_at ?? "unknown"}-${idx}`}
+                    key={`${item.ticket_id}-${item.activity_type}-${item.occurred_at ?? "unknown"}-${idx}`}
                     className="w-full px-6 py-3.5 flex items-center justify-between gap-3 transition-colors hover:bg-muted/60"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">
                         {formatActivityLabel(item.activity_type)}
                       </p>
-                      {formattedTime && (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {formattedTime}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                        <span className="font-mono">{item.ticket_id}</span>
+                        {formattedTime ? ` · ${formattedTime}` : ""}
+                      </p>
                     </div>
                     <span
                       className={`text-sm font-mono font-semibold shrink-0 ${pointsColor}`}

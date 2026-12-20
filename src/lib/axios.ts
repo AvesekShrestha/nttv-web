@@ -7,7 +7,7 @@ import { useAuthStore } from "../store/auth.store";
 import type { AuthResponse } from "../types/auth.type";
 import type { ApiErrorResponse } from "../types/error.response.type";
 
-const BASE_URL = import.meta.env.VITE_BASE_API_URL ?? "http://192.168.1.12:8080";
+const BASE_URL = import.meta.env.VITE_BASE_API_URL ?? "http://192.168.1.148:8080";
 const TOKEN_REFRESH_BUFFER_SECONDS = 30;
 
 const PUBLIC_AUTH_PATHS = new Set([

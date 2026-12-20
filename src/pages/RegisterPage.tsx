@@ -7,11 +7,11 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  Radio,
   CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
 
+import ntcLogo from "../assets/ntc_logo.png";
 import { useAuthStore } from "../store/auth.store";
 import { AuthLayout } from "@/components/custom/AuthLayout";
 import { ErrorAlert } from "@/components/custom/ErrorAlert";
@@ -36,6 +36,13 @@ export function RegisterPage() {
     if (isLoading) return;
 
     setError("");
+
+    if (password.trim().length < 8) {
+      setError(
+        "Password must be at least 8 characters (leading and trailing spaces don't count).",
+      );
+      return;
+    }
 
     try {
       const trimmedEmail = email.trim();
@@ -115,8 +122,12 @@ export function RegisterPage() {
       ) : (
         <>
           <div className="space-y-2 text-center lg:text-left">
-            <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary lg:hidden">
-              <Radio className="h-6 w-6" />
+            <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 lg:hidden">
+              <img
+                src={ntcLogo}
+                alt="NTC logo"
+                className="h-8 w-8 object-contain"
+              />
             </div>
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
               Create an account

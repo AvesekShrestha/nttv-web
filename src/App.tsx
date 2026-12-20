@@ -53,9 +53,7 @@ function App() {
           <Route path="/dashboard/tickets" element={<TicketPage />} />
           {/* <Route path="/dashboard/report" element={<ReportPage />} /> */}
           <Route path="/dashboard/notifications" element={<NotificationPage />} />
-          <Route path="/dashboard/activities" element={<ActivitiesPage />} />
           <Route path="/dashboard/profile" element={<ProfilePage />} />
-          <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           <Route path="/dashboard/tickets/:id" element={<TicketDetail />} />
           <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
           <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
@@ -68,6 +66,11 @@ function App() {
             <Route path="/dashboard/users/new" element={<CreateUserPage />} />
             <Route path="/dashboard/teams/new" element={<CreateTeamPage />} />
             <Route path="/dashboard/categories/new" element={<CreateCategoryPage />} />
+            <Route path="/dashboard/activities" element={<ActivitiesPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={["AGENT", "CUSTOMER"]} />}>
+            <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={["AGENT"]} />}>
