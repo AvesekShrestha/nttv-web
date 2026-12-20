@@ -58,7 +58,7 @@ const getMeta = (
   type: string,
 ): [LucideIcon, string | null, string | null, boolean?] => {
   const k = type.toLowerCase();
-  if (k.includes("account") && k.includes("creat"))
+  if ((k.includes("user") || k.includes("account")) && k.includes("creat"))
     return [UserPlus, "/dashboard/profile", "View profile", true];
   if (k.includes("otp") && k.includes("resen"))
     return [Bell, "/dashboard/profile", "View profile", true];

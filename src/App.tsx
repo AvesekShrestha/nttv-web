@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardRouter } from "./pages/DashboardPage";
 import { NotFoundPage } from "./pages/NotfoundPage";
+import { UnauthorizedPage } from "./pages/UnauthorizedPage";
 import TicketPage from "./pages/TicketPage";
 import TicketDetail from "./pages/TicketDetail";
 import { TeamPage } from "./pages/TeamPage";
@@ -30,6 +31,7 @@ import TicketCenter from "./pages/TicketCenter";
 import ActivitiesPage from "./pages/ActivityPage";
 import NotificationPage from "./pages/NotificationPage";
 import ProfilePage from "./pages/ProfilePage";
+import ReportPage from "./pages/ReportPage";
 
 function App() {
   const initializeTheme = useThemeStore((state) => state.initializeTheme);
@@ -51,33 +53,39 @@ function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardRouter />} />
           <Route path="/dashboard/tickets" element={<TicketPage />} />
-          {/* <Route path="/dashboard/report" element={<ReportPage />} /> */}
           <Route path="/dashboard/notifications" element={<NotificationPage />} />
           <Route path="/dashboard/profile" element={<ProfilePage />} />
           <Route path="/dashboard/tickets/:id" element={<TicketDetail />} />
-          <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
-          <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
-          <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
 
-          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/dashboard/report" element={<ReportPage />} />
             <Route path="/dashboard/teams" element={<TeamPage />} />
+            <Route path="/dashboard/teams/new" element={<CreateTeamPage />} />
+            <Route path="/dashboard/teams/:id" element={<TeamDetailPage />} />
             <Route path="/dashboard/categories" element={<CategoryPage />} />
+            <Route path="/dashboard/categories/new" element={<CreateCategoryPage />} />
+            <Route path="/dashboard/categories/:id" element={<CategoryDetailPage />} />
             <Route path="/dashboard/users" element={<UserPage />} />
             <Route path="/dashboard/users/new" element={<CreateUserPage />} />
-            <Route path="/dashboard/teams/new" element={<CreateTeamPage />} />
-            <Route path="/dashboard/categories/new" element={<CreateCategoryPage />} />
+            <Route path="/dashboard/users/:id" element={<UserDetailPage />} />
             <Route path="/dashboard/activities" element={<ActivitiesPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={["AGENT", "CUSTOMER"]} />}>
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={["agent", "customer", "staff"]} />
+            }
+          >
             <Route path="/dashboard/tickets/new" element={<CreateTicketPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={["AGENT"]} />}>
+          <Route element={<ProtectedRoute allowedRoles={["agent"]} />}>
             <Route path="/dashboard/tickets/center" element={<TicketCenter />} />
           </Route>
         </Route>
       </Route>
+
+      <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
 

@@ -1,12 +1,6 @@
-import {
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  Legend,
-} from 'recharts';
+import { Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-import type { TicketDistributionDTO } from '@/types/analytics.type';
+import type { TicketDistributionDTO } from "@/types/analytics.type";
 
 interface AnalyticsPieChartProps {
   data: TicketDistributionDTO[];
@@ -16,114 +10,120 @@ interface AnalyticsPieChartProps {
   innerRadius?: number;
   outerRadius?: number;
   showLegend?: boolean;
+  centerLabel?: string;
+  colorMap?: Record<string, string>;
 }
 
-const COLORS = [
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#EF4444',
-  '#8B5CF6',
-  '#06B6D4',
-  '#F97316',
-  '#EC4899',
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--muted-foreground)",
 ];
 
 export const AnalyticsPieChart = ({
   data,
-  title = 'Distribution',
+  title = "Distribution",
   description,
-  height = 300,
-  innerRadius = 65,
-  outerRadius = 95,
+  height = 240,
+  innerRadius = 60,
+  outerRadius = 90,
   showLegend = true,
+  centerLabel = "Total Tickets",
+  colorMap,
 }: AnalyticsPieChartProps) => {
   const total = data.reduce((sum, item) => sum + item.total, 0);
 
   const chartData = data.map((item, index) => ({
     name: item.name,
     value: item.total,
-    fill: COLORS[index % COLORS.length],
+    fill:
+      colorMap?.[item.name.toUpperCase()] ??
+      CHART_COLORS[index % CHART_COLORS.length],
   }));
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 backdrop-blur-md p-5 shadow-sm dark:shadow-xl transition-colors">
-      <div className="mb-4">
-        <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-          {title}
-        </h3>
-
+    <div className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-colors">
+      <div className="mb-3">
+        <h3 className="text-base font-semibold text-foreground">{title}</h3>
         {description && (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {description}
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
         )}
       </div>
 
       {!data.length || total === 0 ? (
         <div
-          className="flex items-center justify-center text-sm text-slate-500 dark:text-slate-400"
+          className="flex items-center justify-center text-sm text-muted-foreground"
           style={{ height }}
         >
           No distribution data available
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height={height}>
-          <PieChart>
-            <Pie
-              data={chartData}
-              dataKey="value"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              innerRadius={innerRadius}
-              outerRadius={outerRadius}
-              paddingAngle={3}
-              stroke="none"
-            />
+        <>
+          <div className="relative w-full" style={{ height }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={innerRadius}
+                  outerRadius={outerRadius}
+                  paddingAngle={2}
+                  stroke="none"
+                />
+                <Tooltip
+                  formatter={(value) => {
+                    const v = Number(value ?? 0);
+                    return [
+                      `${v} (${((v / total) * 100).toFixed(1)}%)`,
+                      "Tickets",
+                    ];
+                  }}
+                  contentStyle={{
+                    backgroundColor: "var(--popover)",
+                    borderColor: "var(--border)",
+                    borderRadius: "0.75rem",
+                    color: "var(--popover-foreground)",
+                    fontSize: "12px",
+                  }}
+                  itemStyle={{ color: "var(--popover-foreground)" }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
 
-            <text
-              x="50%"
-              y="47%"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              className="fill-slate-900 dark:fill-white text-2xl font-bold"
-            >
-              {total}
-            </text>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-bold text-foreground">
+                {total}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {centerLabel}
+              </span>
+            </div>
+          </div>
 
-            <text
-              x="50%"
-              y="57%"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              className="fill-slate-500 dark:text-slate-400 text-xs"
-            >
-              Total Tickets
-            </text>
-
-            <Tooltip
-              formatter={(value) => [
-                `${value} (${((Number(value) / total) * 100).toFixed(1)}%)`,
-                'Tickets',
-              ]}
-              contentStyle={{
-                backgroundColor: '#0f172a',
-                borderColor: '#1e293b',
-                borderRadius: '0.75rem',
-                color: '#f8fafc',
-                fontSize: '12px',
-              }}
-              itemStyle={{ color: '#f8fafc' }}
-            />
-
-            {showLegend && (
-              <Legend
-                wrapperStyle={{ fontSize: '12px', paddingTop: '12px' }}
-              />
-            )}
-          </PieChart>
-        </ResponsiveContainer>
+          {showLegend && (
+            <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+              {chartData.map((entry) => (
+                <li key={entry.name} className="flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: entry.fill }}
+                    aria-hidden="true"
+                  />
+                  <span className="max-w-[140px] truncate text-foreground">
+                    {entry.name}
+                  </span>
+                  <span className="tabular-nums">({entry.value})</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,46 +1,41 @@
 export function formatDateTime(
   date?: string | null,
   fallback = "N/A",
-  options?: Intl.DateTimeFormatOptions
+  options?: Intl.DateTimeFormatOptions,
 ): string {
   if (!date) return fallback;
 
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return fallback;
-  }
+  if (Number.isNaN(parsedDate.getTime())) return fallback;
 
   return parsedDate.toLocaleString(undefined, options);
 }
 
-export function formatDate(
-  date?: string | null,
-  fallback = "N/A"
-): string {
+export function formatDate(date?: string | null, fallback = "N/A"): string {
   if (!date) return fallback;
 
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return fallback;
-  }
+  if (Number.isNaN(parsedDate.getTime())) return fallback;
 
   return parsedDate.toLocaleDateString();
+}
+
+export function toLocalDateInput(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function formatRelativeTime(
   date?: string | null,
   now = Date.now(),
-  fallback = "N/A"
+  fallback = "N/A",
 ): string {
   if (!date) return fallback;
 
   const timestamp = new Date(date).getTime();
-
-  if (Number.isNaN(timestamp)) {
-    return fallback;
-  }
+  if (Number.isNaN(timestamp)) return fallback;
 
   const seconds = Math.floor((now - timestamp) / 1000);
 
@@ -59,16 +54,13 @@ export function formatRelativeTime(
   });
 }
 
-export function formatRelativeDeadline(
-  deadlineIso?: string | null
-): {
+export function formatRelativeDeadline(deadlineIso?: string | null): {
   label: string;
   isOverdue: boolean;
 } | null {
   if (!deadlineIso) return null;
 
   const deadline = new Date(deadlineIso).getTime();
-
   if (Number.isNaN(deadline)) return null;
 
   const diffMs = deadline - Date.now();
@@ -76,7 +68,6 @@ export function formatRelativeDeadline(
 
   const hours = Math.floor(absMins / 60);
   const mins = absMins % 60;
-
   const span = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 
   return diffMs < 0
@@ -84,10 +75,30 @@ export function formatRelativeDeadline(
     : { label: `${span} remaining`, isOverdue: false };
 }
 
+export function formatDurationSeconds(
+  seconds?: number | null,
+  fallback = "N/A",
+): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) {
+    return fallback;
+  }
+
+  const total = Math.round(seconds);
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
 export function formatDurationBetween(
   start?: string | null,
   end?: string | null,
-  fallback = "N/A"
+  fallback = "N/A",
 ): string {
   if (!start) return fallback;
 
@@ -102,21 +113,12 @@ export function formatDurationBetween(
     return fallback;
   }
 
-  const diff = endTime - startTime;
-
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff % 86400000) / 3600000);
-  const minutes = Math.floor((diff % 3600000) / 60000);
-
-  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-
-  return `${minutes}m`;
+  return formatDurationSeconds((endTime - startTime) / 1000, fallback);
 }
 
 export function formatCountdown(
   deadline?: string | null,
-  now = Date.now()
+  now = Date.now(),
 ): {
   label: string;
   isOverdue: boolean;
@@ -124,14 +126,12 @@ export function formatCountdown(
   if (!deadline) return null;
 
   const deadlineTime = new Date(deadline).getTime();
-
   if (Number.isNaN(deadlineTime)) return null;
 
   const difference = deadlineTime - now;
   const isOverdue = difference < 0;
 
   const totalSeconds = Math.floor(Math.abs(difference) / 1000);
-
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -147,9 +147,7 @@ export function formatCountdown(
     .join(" ");
 
   return {
-    label: isOverdue
-      ? `Overdue by ${duration}`
-      : `${duration} remaining`,
+    label: isOverdue ? `Overdue by ${duration}` : `${duration} remaining`,
     isOverdue,
   };
 }

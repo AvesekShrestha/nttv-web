@@ -13,10 +13,18 @@ import {
   fetchAgentTicketDuration,
   fetchTicketActivities,
 } from "@/api/analytics.api";
+import { fetchTeamById } from "@/api/team.api";
+import {
+  formatDate,
+  formatDateTime,
+  formatDurationSeconds,
+  toLocalDateInput,
+} from "@/lib/date.formater";
 
 import type {
   AgentScoreHistoryDTO,
   LeaderboardDTO,
+  PerformanceDimensionType,
   PerformanceMetricDTO,
   TicketActivityDTO,
   TicketAnalyticsDTO,
@@ -25,6 +33,7 @@ import type {
   TicketDurationDTO,
   TicketSummaryResponseDTO,
 } from "@/types/analytics.type";
+import type { TeamDetailResponseDTO } from "@/types/team.type";
 
 /* ==================================================
    Types
@@ -36,16 +45,25 @@ export interface DateRange {
 }
 
 export type ExportScope = "view" | "full";
-export type ReportTabKey = "agents" | "tickets" | "teams";
+export type CsvDataset =
+  | "tickets"
+  | "leaderboard"
+  | "distributions"
+  | "performance"
+  | "activity_log";
+
+export interface NameMaps {
+  users: Map<string, string>;
+  teams: Map<string, string>;
+  categories: Map<string, string>;
+}
 
 export interface ViewState {
-  tab: ReportTabKey;
-  selectedAgentId: string | null;
-  ticketUserId: string;
-  ticketGroupBy: TicketDistributionGroupBy;
-  selectedTicketId: string | null;
-  selectedTicketAgentId: string;
-  teamId: string;
+  performanceDimension: PerformanceDimensionType;
+  performanceId: string;
+  selectedAgentId?: string | null;
+  selectedTicketId?: string | null;
+  selectedTicketAgentId?: string;
 }
 
 export class ExportError extends Error {
@@ -59,61 +77,100 @@ export interface ReportData {
   scope: ExportScope;
   range: DateRange;
   view: ViewState;
+  names: NameMaps;
   generatedAt: Date;
-  leaderboard: LeaderboardDTO[];
-  agentScores: AgentScoreHistoryDTO[];
-  agentPerformance: Record<string, PerformanceMetricDTO | null>;
-  selectedAgentDetail?: {
-    agentId: string;
-    history: AgentScoreHistoryDTO | null;
-    performance: PerformanceMetricDTO | null;
-  };
   ticketSummary: TicketSummaryResponseDTO | null;
   distributions: Partial<
     Record<TicketDistributionGroupBy, TicketDistributionDTO[]>
   >;
+  leaderboard: LeaderboardDTO[];
+  agentScores: AgentScoreHistoryDTO[];
+  performance: PerformanceMetricDTO | null;
+  team: TeamDetailResponseDTO | null;
+  selectedAgentHistory: AgentScoreHistoryDTO | null;
   tickets: TicketAnalyticsDTO[];
-  selectedTicketDetail?: {
+  selectedTicketDetail: {
     ticketId: string;
     duration: TicketDurationDTO | null;
     agentId?: string;
-    agentDuration?: TicketDurationDTO | null;
-    activities?: TicketActivityDTO[];
-  };
-  team: { id: string; performance: PerformanceMetricDTO } | null;
+    agentDuration: TicketDurationDTO | null;
+    activities: TicketActivityDTO[];
+  } | null;
 }
 
 type Cell = string | number;
 
 interface ReportTable {
-  sheet: string; // Excel sheet name (max 31 chars)
-  title: string; // PDF section heading
+  sheet: string;
+  title: string;
   head: string[];
   body: Cell[][];
   excelOnly?: boolean;
 }
 
 /* ==================================================
-   View description helper
+   Helpers
 ================================================== */
 
-export function describeView(view: ViewState): string {
-  if (view.tab === "agents") {
-    return view.selectedAgentId
-      ? `Agent Report (${view.selectedAgentId})`
-      : "Agent Leaderboard & Performance";
+const EMPTY_NAMES: NameMaps = {
+  users: new Map(),
+  teams: new Map(),
+  categories: new Map(),
+};
+
+const resolveName = (map: Map<string, string>, id?: string | null): string =>
+  id ? (map.get(id) ?? id) : "N/A";
+
+const slaPct = (eligible: number, breached: number) =>
+  eligible > 0
+    ? `${(((eligible - breached) / eligible) * 100).toFixed(1)}%`
+    : "N/A";
+
+const ratePct = (num: number, den: number) =>
+  den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "N/A";
+
+const scoreSources = (d: ReportData): AgentScoreHistoryDTO[] =>
+  d.selectedAgentHistory ? [d.selectedAgentHistory] : d.agentScores;
+
+const formatReportPeriod = (d: ReportData): string => {
+  const today = toLocalDateInput(d.generatedAt);
+  const end = d.range.end_date || today;
+
+  let earliestMs = Infinity;
+  const check = (iso?: string | null) => {
+    if (!iso) return;
+    const ms = new Date(iso).getTime();
+    if (Number.isFinite(ms) && ms < earliestMs) earliestMs = ms;
+  };
+
+  d.tickets.forEach((t) => {
+    check(t.created_at);
+    check(t.resolved_at);
+  });
+  scoreSources(d).forEach((s) => {
+    s.activity_breakdown.forEach((a) => check(a.occurred_at));
+  });
+  d.selectedTicketDetail?.activities.forEach((a) => check(a.occurred_at));
+
+  const start =
+    d.range.start_date ||
+    (Number.isFinite(earliestMs) ? toLocalDateInput(new Date(earliestMs)) : end);
+
+  return `${start} to ${end}`;
+};
+
+export function describeView(
+  view: ViewState,
+  names: NameMaps = EMPTY_NAMES,
+): string {
+  if (view.performanceId) {
+    const label =
+      view.performanceDimension === "TEAM"
+        ? resolveName(names.teams, view.performanceId)
+        : resolveName(names.users, view.performanceId);
+    return `All tickets & leaderboard · ${view.performanceDimension === "TEAM" ? "Team" : "Agent"}: ${label}`;
   }
-  if (view.tab === "tickets") {
-    const parts = [
-      view.ticketUserId ? `User ${view.ticketUserId}` : "All Tickets",
-      `grouped by ${view.ticketGroupBy}`,
-    ];
-    if (view.selectedTicketId) {
-      parts.push(`Ticket ${view.selectedTicketId}`);
-    }
-    return parts.join(" · ");
-  }
-  return view.teamId ? `Team Report (${view.teamId})` : "Team Report";
+  return "All tickets & leaderboard";
 }
 
 /* ==================================================
@@ -121,6 +178,7 @@ export function describeView(view: ViewState): string {
 ================================================== */
 
 const STALE = 30_000;
+const GROUPS: TicketDistributionGroupBy[] = ["status", "priority", "category"];
 
 const cached = <T,>(
   qc: QueryClient,
@@ -133,317 +191,125 @@ export async function loadReportData(
   scope: ExportScope,
   range: DateRange,
   view: ViewState,
+  names: NameMaps = EMPTY_NAMES,
+  options?: { needAllScores?: boolean },
 ): Promise<ReportData> {
   const effectiveRange: DateRange = scope === "full" ? {} : range;
 
-  // ------------------------------------------------
-  // FULL REPORT (all agents, all tickets, all 3 distributions, optional team)
-  // ------------------------------------------------
-  if (scope === "full") {
-    const groups: TicketDistributionGroupBy[] = [
-      "status",
-      "priority",
-      "category",
-    ];
+  const fetchScores =
+    scope === "full" ||
+    Boolean(options?.needAllScores && !view.selectedAgentId);
 
-    const [leaderboard, agentScores, ticketSummary, tickets, ...dists] =
-      await Promise.all([
-        cached(qc, analyticsKeys.leaderboard(effectiveRange), () =>
-          fetchLeaderboard(effectiveRange),
-        ),
-        cached(qc, analyticsKeys.allAgentScores(effectiveRange), () =>
-          fetchAllAgentScores(effectiveRange),
-        ),
-        cached(qc, analyticsKeys.ticketSummary(effectiveRange), () =>
-          fetchTicketSummary(effectiveRange),
-        ),
-        cached(qc, analyticsKeys.tickets(effectiveRange), () =>
-          fetchTicketAnalytics(effectiveRange),
-        ),
-        ...groups.map((g) => {
-          const q = { ...effectiveRange, group_by: g };
-          return cached(qc, analyticsKeys.ticketDistribution(q), () =>
-            fetchTicketDistribution(q),
-          );
-        }),
-      ]);
-
-    const perfEntries = await Promise.all(
-      leaderboard.map(async (a) => {
-        const q = {
-          dimension_type: "AGENT" as const,
-          dimension_id: a.agent_id,
-          ...effectiveRange,
-        };
-        try {
-          const p = await cached(qc, analyticsKeys.performance(q), () =>
-            fetchPerformanceMetrics(q),
-          );
-          return [a.agent_id, p] as const;
-        } catch {
-          return [a.agent_id, null] as const;
-        }
-      }),
-    );
-
-    let team: ReportData["team"] = null;
-    if (view.teamId) {
-      const q = {
-        dimension_type: "TEAM" as const,
-        dimension_id: view.teamId,
+  const perfQuery = view.performanceId
+    ? {
+        dimension_type: view.performanceDimension,
+        dimension_id: view.performanceId,
         ...effectiveRange,
-      };
-      try {
-        const performance = await cached(qc, analyticsKeys.performance(q), () =>
-          fetchPerformanceMetrics(q),
-        );
-        team = { id: view.teamId, performance };
-      } catch {
-        team = null;
       }
-    }
+    : null;
 
-    return {
-      scope,
-      range: effectiveRange,
-      view,
-      generatedAt: new Date(),
-      leaderboard,
-      agentScores,
-      agentPerformance: Object.fromEntries(perfEntries),
-      ticketSummary,
-      distributions: {
-        status: dists[0].items,
-        priority: dists[1].items,
-        category: dists[2].items,
-      },
-      tickets,
-      team,
-    };
-  }
-
-  // ------------------------------------------------
-  // CURRENT VIEW: AGENTS TAB
-  // ------------------------------------------------
-  if (view.tab === "agents") {
-    const [leaderboard, agentScores] = await Promise.all([
-      cached(qc, analyticsKeys.leaderboard(effectiveRange), () =>
-        fetchLeaderboard(effectiveRange),
-      ),
-      cached(qc, analyticsKeys.allAgentScores(effectiveRange), () =>
-        fetchAllAgentScores(effectiveRange),
-      ),
-    ]);
-
-    const perfEntries = await Promise.all(
-      leaderboard.map(async (a) => {
-        const q = {
-          dimension_type: "AGENT" as const,
-          dimension_id: a.agent_id,
-          ...effectiveRange,
-        };
-        try {
-          const p = await cached(qc, analyticsKeys.performance(q), () =>
-            fetchPerformanceMetrics(q),
-          );
-          return [a.agent_id, p] as const;
-        } catch {
-          return [a.agent_id, null] as const;
-        }
-      }),
-    );
-
-    let selectedAgentDetail: ReportData["selectedAgentDetail"];
-    if (view.selectedAgentId) {
-      const agentId = view.selectedAgentId;
-      const perfQuery = {
-        dimension_type: "AGENT" as const,
-        dimension_id: agentId,
-        ...effectiveRange,
-      };
-      const [history, performance] = await Promise.all([
-        cached(qc, analyticsKeys.agentScoreHistory(agentId, effectiveRange), () =>
-          fetchAgentScoreHistory(agentId, effectiveRange),
-        ).catch(() => null),
-        cached(qc, analyticsKeys.performance(perfQuery), () =>
+  const [
+    leaderboard,
+    agentScores,
+    ticketSummary,
+    tickets,
+    performance,
+    team,
+    selectedAgentHistory,
+    ...dists
+  ] = await Promise.all([
+    cached(qc, analyticsKeys.leaderboard(effectiveRange), () =>
+      fetchLeaderboard(effectiveRange),
+    ),
+    fetchScores
+      ? cached(qc, analyticsKeys.allAgentScores(effectiveRange), () =>
+          fetchAllAgentScores(effectiveRange),
+        )
+      : Promise.resolve([]),
+    cached(qc, analyticsKeys.ticketSummary(effectiveRange), () =>
+      fetchTicketSummary(effectiveRange),
+    ),
+    cached(qc, analyticsKeys.tickets(effectiveRange), () =>
+      fetchTicketAnalytics(effectiveRange),
+    ),
+    perfQuery
+      ? cached(qc, analyticsKeys.performance(perfQuery), () =>
           fetchPerformanceMetrics(perfQuery),
-        ).catch(() => null),
-      ]);
-      selectedAgentDetail = { agentId, history, performance };
-    }
+        ).catch(() => null)
+      : Promise.resolve(null),
+    perfQuery && perfQuery.dimension_type === "TEAM"
+      ? cached(qc, ["teams", "detail", perfQuery.dimension_id], () =>
+          fetchTeamById(perfQuery.dimension_id),
+        ).catch(() => null)
+      : Promise.resolve(null),
+    scope === "view" && view.selectedAgentId
+      ? cached(
+          qc,
+          analyticsKeys.agentScoreHistory(view.selectedAgentId, effectiveRange),
+          () => fetchAgentScoreHistory(view.selectedAgentId!, effectiveRange),
+        ).catch(() => null)
+      : Promise.resolve(null),
+    ...GROUPS.map((g) => {
+      const q = { ...effectiveRange, group_by: g };
+      return cached(qc, analyticsKeys.ticketDistribution(q), () =>
+        fetchTicketDistribution(q),
+      );
+    }),
+  ]);
 
-    return {
-      scope,
-      range: effectiveRange,
-      view,
-      generatedAt: new Date(),
-      leaderboard,
-      agentScores,
-      agentPerformance: Object.fromEntries(perfEntries),
-      selectedAgentDetail,
-      ticketSummary: null,
-      distributions: {},
-      tickets: [],
-      team: null,
-    };
-  }
+  let selectedTicketDetail: ReportData["selectedTicketDetail"] = null;
+  if (scope === "view" && view.selectedTicketId) {
+    const tId = view.selectedTicketId;
+    const aId = view.selectedTicketAgentId?.trim() || "";
+    const duration = await cached(qc, analyticsKeys.ticketDuration(tId), () =>
+      fetchTicketDuration(tId),
+    ).catch(() => null);
 
-  // ------------------------------------------------
-  // CURRENT VIEW: TICKETS TAB
-  // ------------------------------------------------
-  if (view.tab === "tickets") {
-    const ticketQuery = {
-      ...effectiveRange,
-      ...(view.ticketUserId ? { user_id: view.ticketUserId } : {}),
-    };
-    const distQuery = {
-      ...ticketQuery,
-      group_by: view.ticketGroupBy,
-    };
-
-    const [ticketSummary, distRes, tickets] = await Promise.all([
-      cached(qc, analyticsKeys.ticketSummary(ticketQuery), () =>
-        fetchTicketSummary(ticketQuery),
-      ),
-      cached(qc, analyticsKeys.ticketDistribution(distQuery), () =>
-        fetchTicketDistribution(distQuery),
-      ),
-      cached(qc, analyticsKeys.tickets(ticketQuery), () =>
-        fetchTicketAnalytics(ticketQuery),
-      ),
-    ]);
-
-    let selectedTicketDetail: ReportData["selectedTicketDetail"];
-    if (view.selectedTicketId) {
-      const tId = view.selectedTicketId;
-      const aId = view.selectedTicketAgentId.trim();
-
-      const duration = await cached(
-        qc,
-        analyticsKeys.ticketDuration(tId),
-        () => fetchTicketDuration(tId),
-      ).catch(() => null);
-
-      let agentDuration: TicketDurationDTO | null = null;
-      let activities: TicketActivityDTO[] = [];
-
-      if (aId) {
-        [agentDuration, activities] = await Promise.all([
+    const [agentDuration, activities] = aId
+      ? await Promise.all([
           cached(qc, analyticsKeys.agentTicketDuration(tId, aId), () =>
             fetchAgentTicketDuration(tId, aId),
           ).catch(() => null),
           cached(qc, analyticsKeys.ticketAgentActivities(tId, aId), () =>
             fetchTicketActivities(tId, aId),
           ).catch(() => []),
-        ]);
-      }
+        ])
+      : [null, []];
 
-      selectedTicketDetail = {
-        ticketId: tId,
-        duration,
-        agentId: aId || undefined,
-        agentDuration,
-        activities,
-      };
-    }
-
-    return {
-      scope,
-      range: effectiveRange,
-      view,
-      generatedAt: new Date(),
-      leaderboard: [],
-      agentScores: [],
-      agentPerformance: {},
-      ticketSummary,
-      distributions: {
-        [view.ticketGroupBy]: distRes.items,
-      },
-      tickets,
-      selectedTicketDetail,
-      team: null,
+    selectedTicketDetail = {
+      ticketId: tId,
+      duration,
+      agentId: aId || undefined,
+      agentDuration,
+      activities,
     };
   }
-
-  // ------------------------------------------------
-  // CURRENT VIEW: TEAMS TAB
-  // ------------------------------------------------
-  if (!view.teamId) {
-    throw new ExportError(
-      "Enter a Team ID first, or switch to 'Full report' to export everything.",
-    );
-  }
-
-  const teamQuery = {
-    dimension_type: "TEAM" as const,
-    dimension_id: view.teamId,
-    ...effectiveRange,
-  };
-  const performance = await cached(
-    qc,
-    analyticsKeys.performance(teamQuery),
-    () => fetchPerformanceMetrics(teamQuery),
-  );
 
   return {
     scope,
     range: effectiveRange,
     view,
+    names,
     generatedAt: new Date(),
-    leaderboard: [],
-    agentScores: [],
-    agentPerformance: {},
-    ticketSummary: null,
-    distributions: {},
-    tickets: [],
-    team: { id: view.teamId, performance },
+    ticketSummary,
+    distributions: {
+      status: dists[0].items,
+      priority: dists[1].items,
+      category: dists[2].items,
+    },
+    leaderboard,
+    agentScores,
+    performance,
+    team,
+    selectedAgentHistory,
+    tickets,
+    selectedTicketDetail,
   };
 }
 
 /* ==================================================
    Build tables (shared by PDF + Excel)
 ================================================== */
-
-const dt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : "-");
-
-const dur = (seconds?: number | null) => {
-  if (seconds == null) return "-";
-  const s = Math.round(seconds);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  if (m) return `${m}m ${sec}s`;
-  return `${sec}s`;
-};
-
-const slaPct = (eligible: number, breached: number) =>
-  eligible > 0 ? `${((1 - breached / eligible) * 100).toFixed(1)}%` : "-";
-
-const ratePct = (num: number, den: number) =>
-  den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "-";
-
-const perfRows = (p: PerformanceMetricDTO): Cell[][] => [
-  ["Tickets received", p.tickets_received],
-  ["Tickets acknowledged", p.tickets_acknowledged],
-  ["Tickets resolved", p.tickets_resolved],
-  ["Tickets forwarded", p.tickets_forwarded],
-  ["Tickets escalated", p.tickets_escalated],
-  ["Acknowledgment SLA eligible", p.acknowledgment_sla_eligible],
-  ["Acknowledgment SLA breached", p.acknowledgment_sla_breached],
-  [
-    "Acknowledgment SLA compliance",
-    slaPct(p.acknowledgment_sla_eligible, p.acknowledgment_sla_breached),
-  ],
-  ["Resolution SLA eligible", p.resolution_sla_eligible],
-  ["Resolution SLA breached", p.resolution_sla_breached],
-  [
-    "Resolution SLA compliance",
-    slaPct(p.resolution_sla_eligible, p.resolution_sla_breached),
-  ],
-];
 
 const DISTRIBUTION_META: Record<
   TicketDistributionGroupBy,
@@ -466,20 +332,40 @@ const DISTRIBUTION_META: Record<
   },
 };
 
+const performanceRows = (p: PerformanceMetricDTO): Cell[][] => [
+  ["Tickets received", p.tickets_received],
+  ["Tickets acknowledged", p.tickets_acknowledged],
+  ["Tickets resolved", p.tickets_resolved],
+  ["Tickets forwarded", p.tickets_forwarded],
+  ["Tickets escalated", p.tickets_escalated],
+  ["Ack SLA eligible", p.acknowledgment_sla_eligible],
+  ["Ack SLA breached", p.acknowledgment_sla_breached],
+  [
+    "Ack SLA compliance",
+    slaPct(p.acknowledgment_sla_eligible, p.acknowledgment_sla_breached),
+  ],
+  ["Resolution SLA eligible", p.resolution_sla_eligible],
+  ["Resolution SLA breached", p.resolution_sla_breached],
+  [
+    "Resolution SLA compliance",
+    slaPct(p.resolution_sla_eligible, p.resolution_sla_breached),
+  ],
+];
+
 export function buildTables(d: ReportData): ReportTable[] {
-  const { range, ticketSummary: s, scope, view } = d;
+  const { ticketSummary: s, scope, view, names } = d;
   const tables: ReportTable[] = [];
 
-  // 1. Overview Table
   const overviewBody: Cell[][] = [
-    ["Report Scope", scope === "full" ? "Full Summary Report" : `Current View (${describeView(view)})`],
-    ["Period", `${range.start_date || "Beginning"} to ${range.end_date || "Today"}`],
+    [
+      "Report Scope",
+      scope === "full"
+        ? "Full Report (no filters)"
+        : `Filtered View (${describeView(view, names)})`,
+    ],
+    ["Period", formatReportPeriod(d)],
     ["Generated", d.generatedAt.toLocaleString()],
   ];
-
-  if (scope === "view" && view.tab === "tickets" && view.ticketUserId) {
-    overviewBody.push(["Filtered User ID", view.ticketUserId]);
-  }
 
   if (s) {
     overviewBody.push(
@@ -497,112 +383,89 @@ export function buildTables(d: ReportData): ReportTable[] {
     body: overviewBody,
   });
 
-  // 2. Agents Tables
-  if (d.leaderboard.length > 0 || d.agentScores.length > 0) {
-    const activityCount = new Map(
+  if (d.performance) {
+    const entityName =
+      d.performance.dimension_type === "TEAM"
+        ? (names.teams.get(d.performance.dimension_id) ??
+          d.team?.name ??
+          d.performance.dimension_id)
+        : resolveName(names.users, d.performance.dimension_id);
+
+    tables.push({
+      sheet: "Performance",
+      title: `${d.performance.dimension_type === "TEAM" ? "Team" : "Agent"} Performance — ${entityName}`,
+      head: ["Metric", "Value"],
+      body: performanceRows(d.performance),
+    });
+  }
+
+  if (d.team) {
+    const teamName = d.team.name || resolveName(names.teams, d.team.id);
+    tables.push({
+      sheet: "Team Members",
+      title: `Team Members — ${teamName} (${d.team.members.length})`,
+      head: ["Member", "Joined At", "Status"],
+      body: d.team.members.map((m) => [
+        resolveName(names.users, m.user_id),
+        formatDate(m.joined_at),
+        m.is_active ? "Active" : "Inactive",
+      ]),
+    });
+  }
+
+  if (d.leaderboard.length > 0) {
+    const activityCounts = new Map(
       d.agentScores.map((a) => [a.agent_id, a.activity_breakdown.length]),
     );
+    const showCounts = d.agentScores.length > 0;
 
     tables.push({
       sheet: "Agent Leaderboard",
-      title: "Agent Leaderboard & SLA Performance",
-      head: [
-        "Rank",
-        "Agent ID",
-        "Points",
-        "Activities",
-        "Received",
-        "Ack.",
-        "Resolved",
-        "Forwarded",
-        "Escalated",
-        "Ack SLA",
-        "Res SLA",
-      ],
+      title: "Agent Leaderboard",
+      head: showCounts
+        ? ["Rank", "Agent", "Points", "Activities"]
+        : ["Rank", "Agent", "Points"],
       body: d.leaderboard.map((a) => {
-        const p = d.agentPerformance[a.agent_id];
-        return [
+        const base: Cell[] = [
           a.rank,
-          a.agent_id,
+          resolveName(names.users, a.agent_id),
           a.total_points,
-          activityCount.get(a.agent_id) ?? 0,
-          p?.tickets_received ?? "-",
-          p?.tickets_acknowledged ?? "-",
-          p?.tickets_resolved ?? "-",
-          p?.tickets_forwarded ?? "-",
-          p?.tickets_escalated ?? "-",
-          p
-            ? slaPct(p.acknowledgment_sla_eligible, p.acknowledgment_sla_breached)
-            : "-",
-          p ? slaPct(p.resolution_sla_eligible, p.resolution_sla_breached) : "-",
         ];
+        return showCounts ? [...base, activityCounts.get(a.agent_id) ?? 0] : base;
       }),
     });
-
-    const scoresToSummarize = d.selectedAgentDetail?.history
-      ? [d.selectedAgentDetail.history]
-      : d.agentScores;
-
-    const byType: Cell[][] = [];
-    scoresToSummarize.forEach((a) => {
-      const map = new Map<string, { points: number; count: number }>();
-      a.activity_breakdown.forEach((x) => {
-        const cur = map.get(x.activity_type) ?? { points: 0, count: 0 };
-        map.set(x.activity_type, {
-          points: cur.points + x.total_points,
-          count: cur.count + 1,
-        });
-      });
-      [...map.entries()]
-        .sort((x, y) => y[1].points - x[1].points)
-        .forEach(([type, v]) =>
-          byType.push([a.agent_id, type, v.count, v.points]),
-        );
-    });
-
-    if (byType.length > 0) {
-      tables.push({
-        sheet: "Agent Points by Activity",
-        title: d.selectedAgentDetail
-          ? `Points by Activity Type (${d.selectedAgentDetail.agentId})`
-          : "Agent Points by Activity Type",
-        head: ["Agent ID", "Activity Type", "Count", "Total Points"],
-        body: byType,
-      });
-    }
-
-    const log: Cell[][] = [];
-    scoresToSummarize.forEach((a) =>
-      [...a.activity_breakdown]
-        .sort((x, y) => y.occurred_at.localeCompare(x.occurred_at))
-        .forEach((x) =>
-          log.push([
-            a.agent_id,
-            dt(x.occurred_at),
-            x.activity_type,
-            x.total_points,
-          ]),
-        ),
-    );
-
-    if (log.length > 0) {
-      tables.push({
-        sheet: "Agent Activity Log",
-        title: d.selectedAgentDetail
-          ? `Activity Log (${d.selectedAgentDetail.agentId})`
-          : "Agent Activity Log",
-        head: ["Agent ID", "Occurred At", "Activity Type", "Points"],
-        body: log,
-        excelOnly: !d.selectedAgentDetail, // include in PDF when viewing a specific agent
-      });
-    }
   }
 
-  // 3. Separate Ticket Distribution Tables (one per grouping)
-  (["status", "priority", "category"] as const).forEach((g) => {
+  const logRows: Cell[][] = [];
+  scoreSources(d).forEach((a) => {
+    [...a.activity_breakdown]
+      .sort((x, y) => y.occurred_at.localeCompare(x.occurred_at))
+      .forEach((x) =>
+        logRows.push([
+          resolveName(names.users, a.agent_id),
+          x.ticket_id,
+          formatDateTime(x.occurred_at),
+          x.activity_type,
+          x.total_points,
+        ]),
+      );
+  });
+
+  if (logRows.length > 0) {
+    tables.push({
+      sheet: "Agent Activity Log",
+      title: d.selectedAgentHistory
+        ? `Activity Log — ${resolveName(names.users, d.selectedAgentHistory.agent_id)}`
+        : "Agent Activity Log",
+      head: ["Agent", "Ticket ID", "Occurred At", "Activity Type", "Points"],
+      body: logRows,
+      excelOnly: !d.selectedAgentHistory,
+    });
+  }
+
+  GROUPS.forEach((g) => {
     const items = d.distributions[g];
     if (!items || items.length === 0) return;
-
     const total = items.reduce((sum, item) => sum + item.total, 0);
     const meta = DISTRIBUTION_META[g];
 
@@ -611,114 +474,116 @@ export function buildTables(d: ReportData): ReportTable[] {
       title: meta.title,
       head: [meta.colLabel, "Tickets", "Share (%)"],
       body: items.map((item) => [
-        item.name,
+        g === "category" ? resolveName(names.categories, item.name) : item.name,
         item.total,
         ratePct(item.total, total),
       ]),
     });
   });
 
-  // 4. Tickets Table
-  if (d.tickets.length > 0 || (scope === "view" && view.tab === "tickets")) {
+  if (d.tickets.length > 0) {
     tables.push({
       sheet: "Tickets",
-      title: view.ticketUserId
-        ? `Tickets (Filtered by User: ${view.ticketUserId})`
-        : "Tickets",
+      title: "Tickets",
       head: [
         "Ticket ID",
         "Category",
         "Priority",
         "Status",
         "Created By",
+        "Resolved By",
         "Created At",
         "Resolved At",
-        "Resolved By",
+        "Resolution Time",
       ],
-      body: d.tickets.map((t) => [
-        t.ticket_id,
-        t.category_id,
-        t.priority,
-        t.current_status,
-        t.created_by,
-        dt(t.created_at),
-        dt(t.resolved_at),
-        t.resolved_by ?? "-",
-      ]),
+      body: d.tickets.map((t) => {
+        const resSeconds =
+          t.resolved_at && t.created_at
+            ? (new Date(t.resolved_at).getTime() -
+                new Date(t.created_at).getTime()) /
+              1000
+            : null;
+        return [
+          t.ticket_id,
+          resolveName(names.categories, t.category_id),
+          t.priority,
+          t.current_status,
+          resolveName(names.users, t.created_by),
+          t.resolved_by ? resolveName(names.users, t.resolved_by) : "N/A",
+          formatDateTime(t.created_at),
+          formatDateTime(t.resolved_at),
+          formatDurationSeconds(resSeconds),
+        ];
+      }),
     });
   }
 
-  // 5. Selected Ticket SLA & Agent Activity Timeline
   if (d.selectedTicketDetail) {
     const td = d.selectedTicketDetail;
     const slaBody: Cell[][] = [
       ["Ticket ID", td.ticketId],
       [
         "Total Acknowledgment Time",
-        dur(td.duration?.total_acknowledgment_time_seconds),
+        formatDurationSeconds(td.duration?.total_acknowledgment_time_seconds),
       ],
-      ["Total Hold Time", dur(td.duration?.total_hold_time_seconds)],
+      [
+        "Total Hold Time",
+        formatDurationSeconds(td.duration?.total_hold_time_seconds),
+      ],
     ];
 
     if (td.agentId) {
       slaBody.push(
-        ["Agent ID", td.agentId],
+        ["Resolved By", resolveName(names.users, td.agentId)],
         [
           "Agent Acknowledgment Time",
-          dur(td.agentDuration?.total_acknowledgment_time_seconds),
+          formatDurationSeconds(
+            td.agentDuration?.total_acknowledgment_time_seconds,
+          ),
         ],
         [
           "Agent Hold Time",
-          dur(td.agentDuration?.total_hold_time_seconds),
+          formatDurationSeconds(td.agentDuration?.total_hold_time_seconds),
         ],
       );
     }
 
     tables.push({
       sheet: "Selected Ticket SLA",
-      title: `Ticket SLA Summary (${td.ticketId})`,
+      title: `Ticket SLA — ${td.ticketId}`,
       head: ["Metric", "Value"],
       body: slaBody,
     });
 
-    if (td.activities && td.activities.length > 0) {
+    if (td.activities.length > 0) {
       tables.push({
-        sheet: "Ticket Activity Timeline",
-        title: `Ticket Activity Timeline (${td.ticketId})`,
-        head: ["Occurred At", "Activity Type", "Agent ID", "Team ID", "Actor ID"],
+        sheet: "Ticket Activities",
+        title: `Ticket Activities — ${td.ticketId}`,
+        head: ["Occurred At", "Activity Type", "Agent", "Team", "Actor"],
         body: [...td.activities]
           .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
           .map((a) => [
-            dt(a.occurred_at),
+            formatDateTime(a.occurred_at),
             a.activity_type,
-            a.agent_id ?? "-",
-            a.team_id ?? "-",
-            a.actor_id ?? "-",
+            resolveName(names.users, a.agent_id),
+            resolveName(names.teams, a.team_id),
+            resolveName(names.users, a.actor_id),
           ]),
       });
     }
-  }
-
-  // 6. Team Report Table
-  if (d.team) {
-    tables.push({
-      sheet: "Team Report",
-      title: `Team Performance Report (${d.team.id})`,
-      head: ["Metric", "Value"],
-      body: perfRows(d.team.performance),
-    });
   }
 
   return tables;
 }
 
 /* ==================================================
-   Helpers
+   Download helpers
 ================================================== */
 
-const fileBase = (d: ReportData) => {
-  const prefix = d.scope === "full" ? "full_report" : `${d.view.tab}_report`;
-  return `${prefix}_${d.range.start_date || "all"}_to_${d.range.end_date || "now"}`;
+const fileBase = (d: ReportData, suffix?: string) => {
+  const prefix = d.scope === "full" ? "full_report" : "filtered_report";
+  const period = `${d.range.start_date || "all"}_to_${d.range.end_date || "now"}`;
+  return suffix ? `${prefix}_${suffix}_${period}` : `${prefix}_${period}`;
 };
 
 const downloadBlob = (blob: Blob, filename: string) => {
@@ -731,6 +596,99 @@ const downloadBlob = (blob: Blob, filename: string) => {
   a.remove();
   URL.revokeObjectURL(url);
 };
+
+const csvCell = (value: Cell): string => {
+  if (typeof value === "number") return String(value);
+  const str = value ?? "";
+  const safe = /^[=+@\t\r]|^-(?!$)/.test(str) ? `'${str}` : str;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/* ==================================================
+   CSV
+================================================== */
+
+export function exportCsv(d: ReportData, dataset: CsvDataset) {
+  let head: string[] = [];
+  let body: Cell[][] = [];
+
+  if (dataset === "tickets") {
+    const t = buildTables(d).find((x) => x.sheet === "Tickets");
+    head = t?.head ?? [
+      "Ticket ID",
+      "Category",
+      "Priority",
+      "Status",
+      "Created By",
+      "Resolved By",
+      "Created At",
+      "Resolved At",
+      "Resolution Time",
+    ];
+    body = t?.body ?? [];
+  } else if (dataset === "leaderboard") {
+    const t = buildTables(d).find((x) => x.sheet === "Agent Leaderboard");
+    head = t?.head ?? ["Rank", "Agent", "Points"];
+    body = t?.body ?? [];
+  } else if (dataset === "performance") {
+    if (!d.performance) {
+      throw new ExportError(
+        "Select an agent or team first to export performance metrics.",
+      );
+    }
+    const entityName =
+      d.performance.dimension_type === "TEAM"
+        ? (names.teams.get(d.performance.dimension_id) ??
+          d.team?.name ??
+          d.performance.dimension_id)
+        : resolveName(d.names.users, d.performance.dimension_id);
+    head = ["Type", "Entity", "Metric", "Value"];
+    body = performanceRows(d.performance).map(([metric, val]) => [
+      d.performance!.dimension_type,
+      entityName,
+      metric,
+      val,
+    ]);
+  } else if (dataset === "distributions") {
+    head = ["Group", "Name", "Tickets", "Share (%)"];
+    GROUPS.forEach((g) => {
+      const items = d.distributions[g] ?? [];
+      const total = items.reduce((sum, item) => sum + item.total, 0);
+      items.forEach((item) => {
+        body.push([
+          g,
+          g === "category"
+            ? resolveName(d.names.categories, item.name)
+            : item.name,
+          item.total,
+          ratePct(item.total, total),
+        ]);
+      });
+    });
+  } else if (dataset === "activity_log") {
+    const t = buildTables(d).find((x) => x.sheet === "Agent Activity Log");
+    head = t?.head ?? [
+      "Agent",
+      "Ticket ID",
+      "Occurred At",
+      "Activity Type",
+      "Points",
+    ];
+    body = t?.body ?? [];
+  }
+
+  if (body.length === 0) {
+    throw new ExportError(`No ${dataset.replace("_", " ")} data to export.`);
+  }
+
+  const lines = [head, ...body].map((row) => row.map(csvCell).join(","));
+  downloadBlob(
+    new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    }),
+    `${fileBase(d, dataset)}.csv`,
+  );
+}
 
 /* ==================================================
    Excel (exceljs)
@@ -796,31 +754,31 @@ export async function exportPdf(d: ReportData) {
   const margin = 40;
   const pageW = doc.internal.pageSize.getWidth();
 
-  doc.setFontSize(20);
+  doc.setFontSize(18);
   doc.setTextColor(15, 23, 42);
   doc.text(
     d.scope === "full"
       ? "Support Analytics — Full Report"
-      : `Support Analytics — ${describeView(d.view)}`,
+      : `Support Analytics — ${describeView(d.view, d.names)}`,
     margin,
-    50,
+    48,
   );
   doc.setFontSize(10);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `Period: ${d.range.start_date || "Beginning"} to ${d.range.end_date || "Today"}   |   Generated: ${d.generatedAt.toLocaleString()}`,
+    `Period: ${formatReportPeriod(d)}   |   Generated: ${d.generatedAt.toLocaleString()}`,
     margin,
-    68,
+    66,
   );
 
-  let y = 92;
+  let y = 90;
   const tables = buildTables(d).filter((t) => !t.excelOnly);
 
   tables.forEach((t) => {
     const pageH = doc.internal.pageSize.getHeight();
     if (y > pageH - 120) {
       doc.addPage();
-      y = 50;
+      y = 48;
     }
 
     doc.setFontSize(13);
@@ -839,7 +797,7 @@ export async function exportPdf(d: ReportData) {
 
     y =
       ((doc as { lastAutoTable?: { finalY?: number } }).lastAutoTable
-        ?.finalY ?? y + 40) + 28;
+        ?.finalY ?? y + 40) + 26;
   });
 
   const total = doc.getNumberOfPages();

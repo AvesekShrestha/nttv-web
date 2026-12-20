@@ -19,6 +19,13 @@ import type {
 } from "@/types/analytics.type";
 import type { TicketMapResponseDTO } from "@/types/ticket.type";
 
+const cleanParams = <T extends object>(params: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(params).filter(
+      ([, v]) => v !== "" && v !== undefined && v !== null,
+    ),
+  ) as Partial<T>;
+
 // --------------------------------------------------
 // Query keys
 // --------------------------------------------------
@@ -27,27 +34,29 @@ export const analyticsKeys = {
   all: ["analytics"] as const,
 
   leaderboard: (query: LeaderboardQueryDTO) =>
-    [...analyticsKeys.all, "leaderboard", query] as const,
+    [...analyticsKeys.all, "leaderboard", cleanParams(query)] as const,
 
   allAgentScores: (query: AgentScoreHistoryQueryDTO) =>
-    [...analyticsKeys.all, "agent-scores", query] as const,
+    [...analyticsKeys.all, "agent-scores", cleanParams(query)] as const,
 
-  agentScoreHistory: (
-    agentId: string,
-    query: AgentScoreHistoryQueryDTO,
-  ) => [...analyticsKeys.all, "agent-score-history", agentId, query] as const,
+  agentScoreHistory: (agentId: string, query: AgentScoreHistoryQueryDTO) =>
+    [
+      ...analyticsKeys.all,
+      "agent-score-history",
+      agentId,
+      cleanParams(query),
+    ] as const,
 
   tickets: (query: TicketAnalyticsQueryDTO) =>
-    [...analyticsKeys.all, "tickets", query] as const,
+    [...analyticsKeys.all, "tickets", cleanParams(query)] as const,
 
   ticketSummary: (query: TicketAnalyticsQueryDTO) =>
-    [...analyticsKeys.all, "ticket-summary", query] as const,
+    [...analyticsKeys.all, "ticket-summary", cleanParams(query)] as const,
 
   ticketDistribution: (query: TicketDistributionQueryDTO) =>
-    [...analyticsKeys.all, "ticket-distribution", query] as const,
+    [...analyticsKeys.all, "ticket-distribution", cleanParams(query)] as const,
 
-  ticketLocations: () =>
-    [...analyticsKeys.all, "ticket-locations"] as const,
+  ticketLocations: () => [...analyticsKeys.all, "ticket-locations"] as const,
 
   ticketDuration: (ticketId: string) =>
     [...analyticsKeys.all, "ticket-duration", ticketId] as const,
@@ -56,115 +65,91 @@ export const analyticsKeys = {
     [...analyticsKeys.all, "agent-ticket-duration", ticketId, agentId] as const,
 
   performance: (query: PerformanceMetricQueryDTO) =>
-    [...analyticsKeys.all, "performance", query] as const,
+    [...analyticsKeys.all, "performance", cleanParams(query)] as const,
 
   ticketAgentActivities: (ticketId: string, agentId: string) =>
-    [...analyticsKeys.all, "ticket-agent-activities", ticketId, agentId] as const,
+    [
+      ...analyticsKeys.all,
+      "ticket-agent-activities",
+      ticketId,
+      agentId,
+    ] as const,
 };
 
 // --------------------------------------------------
 // API functions
 // --------------------------------------------------
 
-/**
- * GET /leaderboard
- */
 export const fetchLeaderboard = async (
   query: LeaderboardQueryDTO,
 ): Promise<LeaderboardDTO[]> => {
-  const response = await api.get<LeaderboardDTO[]>("/api/v1/analytics/leaderboard", {
-    params: query,
-  });
-
+  const response = await api.get<LeaderboardDTO[]>(
+    "/api/v1/analytics/leaderboard",
+    { params: cleanParams(query) },
+  );
   return response.data;
 };
 
-/**
- * GET /agent-scores
- */
 export const fetchAllAgentScores = async (
   query: AgentScoreHistoryQueryDTO,
 ): Promise<AgentScoreHistoryDTO[]> => {
   const response = await api.get<AgentScoreHistoryDTO[]>(
     "/api/v1/analytics/agent-scores",
-    { params: query },
+    { params: cleanParams(query) },
   );
-
   return response.data;
 };
 
-/**
- * GET /agents/{agent_id}/history
- */
 export const fetchAgentScoreHistory = async (
   agentId: string,
   query: AgentScoreHistoryQueryDTO,
 ): Promise<AgentScoreHistoryDTO> => {
   const response = await api.get<AgentScoreHistoryDTO>(
     `/api/v1/analytics/agents/${encodeURIComponent(agentId)}/history`,
-    { params: query },
+    { params: cleanParams(query) },
   );
-
   return response.data;
 };
 
-/**
- * GET /tickets/
- */
 export const fetchTicketAnalytics = async (
   query: TicketAnalyticsQueryDTO,
 ): Promise<TicketAnalyticsDTO[]> => {
-  const response = await api.get<TicketAnalyticsDTO[]>("/api/v1/analytics/tickets/", {
-    params: query,
-  });
-
+  const response = await api.get<TicketAnalyticsDTO[]>(
+    "/api/v1/analytics/tickets/",
+    { params: cleanParams(query) },
+  );
   return response.data;
 };
 
-/**
- * GET /tickets/summary
- */
 export const fetchTicketSummary = async (
   query: TicketAnalyticsQueryDTO,
 ): Promise<TicketSummaryResponseDTO> => {
   const response = await api.get<TicketSummaryResponseDTO>(
     "/api/v1/analytics/tickets/summary",
-    { params: query },
+    { params: cleanParams(query) },
   );
-
   return response.data;
 };
 
-/**
- * GET /tickets/distribution
- */
 export const fetchTicketDistribution = async (
   query: TicketDistributionQueryDTO,
 ): Promise<TicketDistributionResponseDTO> => {
   const response = await api.get<TicketDistributionResponseDTO>(
     "/api/v1/analytics/tickets/distribution",
-    { params: query },
+    { params: cleanParams(query) },
   );
-
   return response.data;
 };
 
-/**
- * GET /tickets/{ticket_id}/duration
- */
 export const fetchTicketDuration = async (
   ticketId: string,
 ): Promise<TicketDurationDTO> => {
   const response = await api.get<TicketDurationDTO>(
     `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/duration`,
   );
-
   return response.data;
 };
 
-/**
- * GET /tickets/{ticket_id}/agents/{agent_id}/duration
- */
 export const fetchAgentTicketDuration = async (
   ticketId: string,
   agentId: string,
@@ -172,26 +157,19 @@ export const fetchAgentTicketDuration = async (
   const response = await api.get<TicketDurationDTO>(
     `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/agents/${encodeURIComponent(agentId)}/duration`,
   );
-
   return response.data;
 };
 
-/**
- * GET /performance/
- */
 export const fetchPerformanceMetrics = async (
   query: PerformanceMetricQueryDTO,
 ): Promise<PerformanceMetricDTO> => {
-  const response = await api.get<PerformanceMetricDTO>("/api/v1/analytics/performance/", {
-    params: query,
-  });
-
+  const response = await api.get<PerformanceMetricDTO>(
+    "/api/v1/analytics/performance/",
+    { params: cleanParams(query) },
+  );
   return response.data;
 };
 
-/**
- * GET /tickets/{ticket_id}/agent/{agent_id}/activities
- */
 export const fetchTicketActivities = async (
   ticketId: string,
   agentId: string,
@@ -199,7 +177,13 @@ export const fetchTicketActivities = async (
   const response = await api.get<TicketActivityDTO[]>(
     `/api/v1/analytics/tickets/${encodeURIComponent(ticketId)}/agent/${encodeURIComponent(agentId)}/activities`,
   );
+  return response.data;
+};
 
+export const fetchTicketsLocation = async (): Promise<TicketMapResponseDTO> => {
+  const response = await api.get<TicketMapResponseDTO>(
+    "/api/v1/analytics/tickets/locations",
+  );
   return response.data;
 };
 
@@ -268,10 +252,7 @@ export const useTicketDistributionQuery = (
     enabled,
   });
 
-export const useTicketDurationQuery = (
-  ticketId: string,
-  enabled = true,
-) =>
+export const useTicketDurationQuery = (ticketId: string, enabled = true) =>
   useQuery({
     queryKey: analyticsKeys.ticketDuration(ticketId),
     queryFn: () => fetchTicketDuration(ticketId),
@@ -296,7 +277,7 @@ export const usePerformanceMetricsQuery = (
   useQuery({
     queryKey: analyticsKeys.performance(query),
     queryFn: () => fetchPerformanceMetrics(query),
-    enabled,
+    enabled: enabled && Boolean(query.dimension_id),
   });
 
 export const useTicketActivitiesQuery = (
@@ -310,16 +291,9 @@ export const useTicketActivitiesQuery = (
     enabled: enabled && Boolean(ticketId) && Boolean(agentId),
   });
 
-// location or heatmap
-
-export const fetchTicketsLocation = async (): Promise<TicketMapResponseDTO> => {
-  const response = await api.get<TicketMapResponseDTO>("/api/v1/analytics/tickets/locations");
-
-  return response.data;
-};
-
-export const useTicketsLocation = () =>
+export const useTicketsLocation = (enabled = true) =>
   useQuery({
     queryKey: analyticsKeys.ticketLocations(),
-    queryFn: () => fetchTicketsLocation(),
+    queryFn: fetchTicketsLocation,
+    enabled,
   });

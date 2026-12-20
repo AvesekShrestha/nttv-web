@@ -1,50 +1,51 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 
+import { ErrorAlert } from "@/components/custom/ErrorAlert";
 import {
   loadReportData,
+  exportCsv,
   exportExcel,
   exportPdf,
   describeView,
   ExportError,
+  type CsvDataset,
   type DateRange,
   type ExportScope,
+  type NameMaps,
   type ViewState,
 } from "@/lib/reportExport";
 
-type Kind = "pdf" | "excel";
-
-const DownloadIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    className="h-4 w-4"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M12 3v12" />
-    <path d="m7 10 5 5 5-5" />
-    <path d="M5 21h14" />
-  </svg>
-);
+type Kind = "pdf" | "excel" | "csv";
 
 const SCOPES: { key: ExportScope; label: string }[] = [
   { key: "view", label: "Current view" },
   { key: "full", label: "Full report" },
 ];
 
+const CSV_OPTIONS: { value: CsvDataset; label: string }[] = [
+  { value: "tickets", label: "Tickets CSV" },
+  { value: "leaderboard", label: "Leaderboard CSV" },
+  { value: "distributions", label: "Distributions CSV" },
+  { value: "performance", label: "Performance CSV" },
+  { value: "activity_log", label: "Activity Log CSV" },
+];
+
 export default function ReportExportHeader({
   range,
   view,
+  names,
+  disabled = false,
 }: {
   range: DateRange;
   view: ViewState;
+  names: NameMaps;
+  disabled?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<ExportScope>("view");
+  const [csvDataset, setCsvDataset] = useState<CsvDataset>("tickets");
   const [busy, setBusy] = useState<Kind | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,77 +53,105 @@ export default function ReportExportHeader({
     setBusy(kind);
     setError(null);
     try {
-      const data = await loadReportData(queryClient, scope, range, view);
+      const data = await loadReportData(queryClient, scope, range, view, names, {
+        needAllScores: kind === "csv" && csvDataset === "activity_log",
+      });
       if (kind === "pdf") await exportPdf(data);
-      else await exportExcel(data);
+      else if (kind === "excel") await exportExcel(data);
+      else exportCsv(data, csvDataset);
     } catch (e) {
       console.error(e);
       setError(
-        e instanceof ExportError ? e.message : "Export failed. Please try again.",
+        e instanceof ExportError
+          ? e.message
+          : "Export failed. Please try again.",
       );
     } finally {
       setBusy(null);
     }
   };
 
-  const btn =
-    "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+  const isDisabled = disabled || busy !== null;
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 shadow-sm dark:shadow-xl">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Download report
-          </h2>
-
-          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 p-0.5">
-            {SCOPES.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setScope(s.key)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${scope === s.key
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-semibold text-foreground">Export</h2>
+            <div className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+              {SCOPES.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setScope(s.key)}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                    scope === s.key
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
-              >
-                {s.label}
-              </button>
-            ))}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {scope === "full"
+              ? "All dates, all tickets, leaderboard, activity log, and distributions."
+              : `Exports active filters: ${describeView(view, names)}`}
+          </p>
         </div>
 
-        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-          {scope === "full"
-            ? "Everything: all agents, all tickets and distributions (no filters)."
-            : `Exports what you're looking at: ${describeView(view)}`}
-        </p>
-        {error && (
-          <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => run("pdf")}
+            disabled={isDisabled}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            {busy === "pdf" ? "Preparing..." : "PDF"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => run("excel")}
+            disabled={isDisabled}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-success px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+            {busy === "excel" ? "Preparing..." : "Excel"}
+          </button>
+
+          <div className="flex items-center overflow-hidden rounded-lg border border-input bg-card">
+            <select
+              aria-label="CSV dataset"
+              value={csvDataset}
+              onChange={(e) => setCsvDataset(e.target.value as CsvDataset)}
+              disabled={isDisabled}
+              className="bg-transparent px-2.5 py-2 text-xs text-foreground outline-none disabled:opacity-50"
+            >
+              {CSV_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-popover text-popover-foreground">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => run("csv")}
+              disabled={isDisabled}
+              className="inline-flex items-center gap-1.5 border-l border-input bg-secondary px-3 py-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {busy === "csv" ? "..." : "CSV"}
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => run("pdf")}
-          disabled={busy !== null}
-          className={`${btn} bg-blue-600 hover:bg-blue-700`}
-        >
-          <DownloadIcon />
-          {busy === "pdf" ? "Preparing PDF…" : "Download PDF"}
-        </button>
-        <button
-          type="button"
-          onClick={() => run("excel")}
-          disabled={busy !== null}
-          className={`${btn} bg-emerald-600 hover:bg-emerald-700`}
-        >
-          <DownloadIcon />
-          {busy === "excel" ? "Preparing Excel…" : "Download Excel"}
-        </button>
-      </div>
+      {error && <ErrorAlert className="mt-3">{error}</ErrorAlert>}
     </section>
   );
 }

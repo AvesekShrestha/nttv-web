@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { useAuthStore } from "../../store/auth.store";
+import type { UserRole } from "../../types/auth.type";
 import { Spinner } from "../ui/spinner";
 
 interface ProtectedRouteProps {
-  allowedRoles?: string[];
+  allowedRoles?: UserRole[];
 }
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
@@ -37,11 +38,11 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  // Authorization check (case-insensitive to match UserRole and uppercase route props).
-  const normalizedRole = user.role.toLowerCase();
+  // Authorization check (case-insensitive to handle mixed-case backend roles).
+  const normalizedRole = user.role?.toLowerCase() ?? "";
   const hasAccess =
     !allowedRoles?.length ||
-    allowedRoles.some((role) => role.toLowerCase() === normalizedRole);
+    allowedRoles.some((role) => role === normalizedRole);
 
   if (!hasAccess) {
     return <Navigate to="/unauthorized" replace />;

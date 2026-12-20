@@ -14,20 +14,11 @@ export interface TicketActivityDTO {
   occurred_at: string;
 }
 
-export interface AgentActivitySummaryQueryDTO {
-  user_id: string;
-  start_time?: string;
-  end_time?: string;
-}
-
 /* ================================
    Ticket Analytics
 ================================ */
 
-export type TicketDistributionGroupBy =
-  | 'status'
-  | 'priority'
-  | 'category';
+export type TicketDistributionGroupBy = "status" | "priority" | "category";
 
 export interface TicketAnalyticsDTO {
   ticket_id: string;
@@ -62,8 +53,7 @@ export interface TicketAnalyticsQueryDTO {
   user_id?: string;
 }
 
-export interface TicketDistributionQueryDTO
-  extends TicketAnalyticsQueryDTO {
+export interface TicketDistributionQueryDTO extends TicketAnalyticsQueryDTO {
   group_by: TicketDistributionGroupBy;
 }
 
@@ -104,7 +94,7 @@ export interface AgentScoreHistoryDTO {
    Performance Metrics
 ================================ */
 
-export type PerformanceDimensionType = 'AGENT' | 'TEAM';
+export type PerformanceDimensionType = "AGENT" | "TEAM";
 
 export interface PerformanceMetricQueryDTO {
   dimension_type: PerformanceDimensionType;
