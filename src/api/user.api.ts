@@ -9,11 +9,13 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
 import { api } from "@/lib/axios";
+import { useAuthStore } from "@/store/auth.store";
 
 import type { ApiErrorResponse } from "@/types/error.response.type";
 import type {
   UserResponseDTO,
   CreateStaffDTO,
+  UpdateUserDTO,
   UserQueryDTO,
   ChangeAvailabilityDTO,
   UserSummary,
@@ -160,6 +162,82 @@ export const useCreateStaffMutation = () => {
     onError: (err: AxiosError<ApiErrorResponse>) => {
       toast.error(
         err.response?.data?.message ?? "Failed to create staff member",
+      );
+    },
+  });
+};
+
+export const updateUser = async (
+  userId: string,
+  payload: UpdateUserDTO,
+): Promise<Partial<UserResponseDTO>> => {
+  const response = await api.patch<Partial<UserResponseDTO>>(
+    `/api/v1/user/${encodeURIComponent(userId)}`,
+    payload,
+  );
+
+  return response.data;
+};
+
+export const useUpdateUserMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      userId,
+      payload,
+    }: {
+      userId: string;
+      payload: UpdateUserDTO;
+    }) => updateUser(userId, payload),
+
+    onSuccess: async (updatedUser, variables) => {
+      const currentUser = useAuthStore.getState().user;
+      const isSelf = currentUser?.id === variables.userId;
+
+      if (isSelf) {
+        const nextUser: Partial<Pick<AuthUser, "username" | "email">> = {};
+        const nextUsername =
+          updatedUser?.username ?? variables.payload.username;
+        const nextEmail = updatedUser?.email ?? variables.payload.email;
+
+        if (nextUsername !== undefined) {
+          nextUser.username = nextUsername;
+        }
+        if (nextEmail !== undefined) {
+          nextUser.email = nextEmail;
+        }
+
+        if (Object.keys(nextUser).length > 0) {
+          useAuthStore.getState().updateUser(nextUser);
+        }
+      }
+
+      const invalidations = [
+        queryClient.invalidateQueries({
+          queryKey: ["users", "detail", variables.userId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["users", "list"],
+        }),
+      ];
+
+      if (isSelf) {
+        invalidations.push(
+          queryClient.invalidateQueries({
+            queryKey: ["users", "me"],
+          }),
+        );
+      }
+
+      await Promise.all(invalidations);
+
+      toast.success("Profile updated");
+    },
+
+    onError: (err: AxiosError<ApiErrorResponse>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to update profile",
       );
     },
   });

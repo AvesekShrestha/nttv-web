@@ -19,6 +19,7 @@ import { useTeamDetailQuery } from "@/api/team.api";
 import { useAuthStore } from "@/store/auth.store";
 
 import { PageHeader } from "@/components/custom/PageHeader";
+import type { BreadcrumbItem } from "@/components/custom/Breadcrumbs";
 import { TicketActivityTimeline } from "@/components/custom/TicketActivity";
 import { TicketDescription } from "@/components/custom/TicketDescription";
 import { TicketAssignment } from "@/components/custom/TicketAssignment";
@@ -37,6 +38,13 @@ const TERMINAL_STATUSES: TicketStatus[] = [
   "CLOSED",
 ];
 
+const formatStatusLabel = (status?: string) => {
+  if (!status) return "";
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "inprocess") return "In Process";
+  return normalized.replace(/_/g, " ");
+};
+
 const TicketDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -47,12 +55,20 @@ const TicketDetail = () => {
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    setCopiedId(false);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+  }, [id]);
+
+  useEffect(() => {
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  const isAgent = currentUser?.role?.toUpperCase() === "AGENT";
+  const normalizedRole = currentUser?.role?.toUpperCase() ?? "";
+  const isAgent = normalizedRole === "AGENT";
+  const isAdmin = normalizedRole === "ADMIN";
+  const ticketsLabel = isAdmin ? "Tickets" : "My Tickets";
 
   const {
     data: ticket,
@@ -78,6 +94,18 @@ const TicketDetail = () => {
 
   const { data: responsibleTeam } = useTeamDetailQuery(responsibleTeamId);
 
+  const ticketBreadcrumbs: BreadcrumbItem[] = [
+    { label: "Dashboard", to: "/dashboard" },
+    { label: ticketsLabel, to: "/dashboard/tickets" },
+    {
+      label: ticket
+        ? `#${ticket.id}`
+        : isLoading && id
+          ? `#${id}`
+          : "Not Found",
+    },
+  ];
+
   const handleCopyTicketId = async (ticketId: string) => {
     const ok = await copyTextToClipboard(ticketId);
     if (!ok) return;
@@ -89,10 +117,25 @@ const TicketDetail = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 flex items-center justify-center text-muted-foreground transition-colors">
-        <div className="flex items-center gap-2 text-[13px] font-mono">
-          <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          Loading ticket...
+      <div className="flex min-h-full min-w-0 flex-col bg-background text-foreground transition-colors">
+        <PageHeader
+          title="Ticket Details"
+          breadcrumbs={ticketBreadcrumbs}
+          showBack
+          backTo="/dashboard/tickets"
+          isLoading
+        />
+        <div
+          role="status"
+          className="flex flex-1 items-center justify-center p-4 text-muted-foreground sm:p-6 lg:p-8"
+        >
+          <div className="flex items-center gap-2 font-mono text-[13px]">
+            <div
+              aria-hidden="true"
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+            />
+            Loading ticket...
+          </div>
         </div>
       </div>
     );
@@ -100,21 +143,29 @@ const TicketDetail = () => {
 
   if (!ticket || isError) {
     return (
-      <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center space-y-3 text-center transition-colors">
-        <AlertCircle className="w-8 h-8 text-destructive" />
+      <div className="flex min-h-full min-w-0 flex-col bg-background text-foreground transition-colors">
+        <PageHeader
+          title="Ticket Not Found"
+          breadcrumbs={ticketBreadcrumbs}
+          showBack
+          backTo="/dashboard/tickets"
+        />
+        <div className="flex flex-1 flex-col items-center justify-center space-y-3 p-4 text-center sm:p-6 lg:p-8">
+          <AlertCircle className="h-8 w-8 text-destructive" />
 
-        <p className="text-sm font-medium text-destructive">
-          Unable to load ticket details.
-        </p>
+          <p className="text-sm font-medium text-destructive">
+            Unable to load ticket details.
+          </p>
 
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => navigate(-1)}
-          className="font-medium text-xs h-8 px-3.5 rounded-lg border border-border transition-colors"
-        >
-          Go Back
-        </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => navigate("/dashboard/tickets")}
+            className="h-8 rounded-lg border border-border px-3.5 text-xs font-medium transition-colors"
+          >
+            Back to {ticketsLabel}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -151,7 +202,7 @@ const TicketDetail = () => {
     isAgent &&
     !isCompleted &&
     !isEligibilityLoading &&
-    (canClaim || isAcknowledged);
+    (canClaim || (isAcknowledged && isResponsibleAgent));
 
   // Validate ticket location.
   const validLocation =
@@ -166,117 +217,165 @@ const TicketDetail = () => {
       : null;
 
   return (
-    <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 text-foreground transition-colors">
+    <div className="flex min-h-full min-w-0 flex-col bg-background text-foreground transition-colors">
       <PageHeader
         title={ticket.title}
+        breadcrumbs={ticketBreadcrumbs}
         showBack
-        badge={
-          <>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full ring-1 capitalize shrink-0 ${getStatusStyle(
-                ticket.status,
-              )}`}
-            >
-              <Activity className="w-3 h-3" />
-              {ticket.status?.replace(/_/g, " ")}
-            </span>
-
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium rounded-full ring-1 capitalize shrink-0 ${getPriorityStyle(
-                ticket.priority,
-              )}`}
-            >
-              <ShieldAlert className="w-3 h-3" />
-              {ticket.priority}
-            </span>
-          </>
-        }
-        subtitle={
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            {ticket.category_id && (
-              <>
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <Tag className="w-3 h-3 text-primary shrink-0" />
-                  <span className="truncate">{categoryLabel}</span>
-                </span>
-
-                <span className="hidden sm:inline" aria-hidden="true">
-                  •
-                </span>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleCopyTicketId(ticket.id)}
-              className="inline-flex items-center gap-1 font-mono text-[11px] hover:text-foreground transition-colors max-w-full"
-              title="Copy Ticket ID"
-            >
-              <span className="truncate">#{ticket.id}</span>
-
-              {copiedId ? (
-                <Check className="w-3 h-3 text-success shrink-0" />
-              ) : (
-                <Copy className="w-3 h-3 opacity-60 shrink-0" />
-              )}
-            </button>
-          </div>
-        }
+        backTo="/dashboard/tickets"
       />
 
       {/* Main Content */}
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[auto_auto_auto_1fr] gap-5 sm:gap-6 items-start">
-        <div className="order-1 lg:order-none lg:col-span-2 lg:col-start-1 min-w-0">
-          <TicketDescription ticket={ticket} />
-        </div>
-
-        {/* Ticket Location */}
-        {validLocation && (
-          <div className="order-3 lg:order-none lg:col-span-2 lg:col-start-1 min-w-0">
-            <TicketLocationMap
-              latitude={validLocation.latitude}
-              longitude={validLocation.longitude}
-            />
-          </div>
-        )}
-
-        <div className="order-5 lg:order-none lg:col-span-2 lg:col-start-1 min-w-0">
-          <TicketComments
-            ticketId={ticket.id}
-            responsibleUserId={assignment?.responsible_agent_id}
-            canComment={canComment}
-          />
-        </div>
-
-        <div className="order-4 lg:order-none lg:col-span-2 lg:col-start-1 min-w-0">
-          <TicketActivityTimeline activities={ticket.activities ?? []} />
-        </div>
-
-        {/* Right Sidebar (below Description on mobile, sticky right column on desktop) */}
-        <aside className="order-2 lg:order-none lg:col-start-3 lg:row-start-1 lg:row-span-4 min-w-0 flex flex-col gap-5 sm:gap-6 lg:sticky lg:top-6">
-          <div className="order-2 lg:order-1 min-w-0">
-            <TicketAssignment
-              assignment={assignment}
-              assignmentId={ticket.current_assignment_id}
-              isLoading={isAssignmentLoading}
-              isError={isAssignmentError}
-            />
+      <div className="w-full min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-3 lg:grid-rows-[auto_auto_auto_1fr]">
+          <div className="order-1 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1">
+            <TicketDescription ticket={ticket} />
           </div>
 
-          {showAgentActionCard && (
-            <section className="order-1 lg:order-2 bg-card text-card-foreground border border-border rounded-xl shadow-xs p-4 sm:p-5">
-              <TicketActions
-                ticketId={ticket.id}
-                categoryId={ticket.category_id}
-                currentTeamIds={currentTeamIds}
-                canClaim={canClaim}
-                isAcknowledged={isAcknowledged}
-                isCompleted={isCompleted}
-                isAtMaxTeamLevel={isAtMaxTeamLevel}
+          {/* Ticket Location */}
+          {validLocation && (
+            <div className="order-3 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1">
+              <TicketLocationMap
+                latitude={validLocation.latitude}
+                longitude={validLocation.longitude}
               />
-            </section>
+            </div>
           )}
-        </aside>
+
+          <div className="order-5 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1">
+            <TicketComments
+              ticketId={ticket.id}
+              responsibleUserId={assignment?.responsible_agent_id}
+              canComment={canComment}
+            />
+          </div>
+
+          <div className="order-4 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1">
+            <TicketActivityTimeline activities={ticket.activities ?? []} />
+          </div>
+
+          {/* Right Sidebar (sticky on desktop) */}
+          <aside className="order-2 flex min-w-0 flex-col gap-5 sm:gap-6 lg:order-none lg:sticky lg:top-24 lg:col-start-3 lg:row-span-4 lg:row-start-1">
+            {/* Ticket Details / Properties */}
+            <section className="order-1 divide-y divide-border rounded-xl border border-border bg-card text-card-foreground shadow-xs lg:order-1">
+              <div className="px-4 py-3.5 sm:px-5">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Ticket Details
+                </h2>
+              </div>
+
+              <div className="space-y-3.5 p-4 sm:p-5">
+                <div className="space-y-1.5">
+                  <span className="block text-xs text-muted-foreground">
+                    Ticket ID
+                  </span>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5">
+                    <code
+                      title={ticket.id}
+                      className="min-w-0 truncate font-mono text-xs text-foreground"
+                    >
+                      #{ticket.id}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyTicketId(ticket.id)}
+                      aria-label={copiedId ? "Ticket ID copied" : "Copy ticket ID"}
+                      title="Copy Ticket ID"
+                      className="shrink-0 rounded-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {copiedId ? (
+                        <Check className="h-3.5 w-3.5 text-success" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <dl className="divide-y divide-border/70 border-t border-border/70">
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="shrink-0 text-xs text-muted-foreground">
+                      Status
+                    </dt>
+                    <dd className="min-w-0">
+                      <span
+                        className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ring-1 ${getStatusStyle(
+                          ticket.status,
+                        )}`}
+                      >
+                        <Activity className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          {formatStatusLabel(ticket.status) || "N/A"}
+                        </span>
+                      </span>
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="shrink-0 text-xs text-muted-foreground">
+                      Priority
+                    </dt>
+                    <dd className="min-w-0">
+                      <span
+                        className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ring-1 ${getPriorityStyle(
+                          ticket.priority,
+                        )}`}
+                      >
+                        <ShieldAlert className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          {ticket.priority
+                            ? ticket.priority.toLowerCase()
+                            : "N/A"}
+                        </span>
+                      </span>
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-2.5">
+                    <dt className="shrink-0 text-xs text-muted-foreground">
+                      Category
+                    </dt>
+                    <dd className="flex min-w-0 items-center justify-end gap-1.5 text-xs font-medium text-foreground">
+                      <Tag className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span
+                        className="truncate"
+                        title={
+                          ticket.category_id ? categoryLabel : "Uncategorized"
+                        }
+                      >
+                        {ticket.category_id ? categoryLabel : "Uncategorized"}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </section>
+
+            <div className="order-3 min-w-0 lg:order-2">
+              <TicketAssignment
+                assignment={assignment}
+                assignmentId={ticket.current_assignment_id}
+                isLoading={isAssignmentLoading}
+                isError={isAssignmentError}
+              />
+            </div>
+
+            {showAgentActionCard && (
+              <section className="order-2 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5 lg:order-3">
+                <TicketActions
+                  ticketId={ticket.id}
+                  categoryId={ticket.category_id}
+                  currentTeamIds={currentTeamIds}
+                  canClaim={canClaim}
+                  isAcknowledged={isAcknowledged}
+                  isCompleted={isCompleted}
+                  isAtMaxTeamLevel={isAtMaxTeamLevel}
+                  onSuccessNavigateBack={false}
+                />
+              </section>
+            )}
+          </aside>
+        </div>
       </div>
     </div>
   );

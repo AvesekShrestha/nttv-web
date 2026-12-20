@@ -22,11 +22,33 @@ import { useThemeStore } from "@/store/theme.store";
 import { useNotificationsQuery } from "@/api/notification.api";
 import type { AuthUser, UserRole } from "@/types/auth.type";
 import type { NavigationGroup, NavigationItem } from "@/types/navigation.type";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetClose } from "@/components/ui/sheet";
 import ntcLogo from "@/assets/ntc_logo.png";
 
 const PROFILE_ROUTE = "/dashboard/profile";
+const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
+
+const useIsCompactViewport = (): boolean => {
+  const [isCompact, setIsCompact] = useState<boolean>(() =>
+    typeof window !== "undefined"
+      ? !window.matchMedia(DESKTOP_MEDIA_QUERY).matches
+      : false,
+  );
+
+  useEffect(() => {
+    const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsCompact(!event.matches);
+    };
+
+    setIsCompact(!mql.matches);
+    mql.addEventListener("change", onChange);
+
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return isCompact;
+};
 
 const getInitials = (name: string): string => {
   const parts = name
@@ -50,7 +72,7 @@ const BrandMark: React.FC<BrandMarkProps> = ({
   showText = true,
   showSubtitle = false,
 }) => (
-  <div className="flex items-center gap-2.5 overflow-hidden">
+  <div className="flex min-w-0 items-center gap-2">
     <div
       className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sidebar-accent to-muted p-1.5 ring-1 ring-primary/20 shadow-xs ${
         compact ? "h-8 w-8" : "h-10 w-10"
@@ -64,10 +86,10 @@ const BrandMark: React.FC<BrandMarkProps> = ({
     </div>
 
     {showText && (
-      <div className="flex flex-col leading-none truncate">
+      <div className="flex min-w-0 flex-col leading-none">
         <span
-          className={`whitespace-nowrap font-bold tracking-tight text-foreground truncate ${
-            compact ? "text-[17px]" : "text-base"
+          className={`whitespace-nowrap font-bold tracking-tight text-foreground ${
+            compact ? "text-[15px]" : "text-base"
           }`}
         >
           Nepal
@@ -249,8 +271,8 @@ export const ApplicationSidebar: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
-  const isMobile = useIsMobile();
-  const isSidebarCollapsed = !isMobile && isCollapsed;
+  const isCompact = useIsCompactViewport();
+  const isSidebarCollapsed = !isCompact && isCollapsed;
   const queryClient = useQueryClient();
 
   const user: AuthUser | null = useAuthStore((state) => state.user);
@@ -284,6 +306,12 @@ export const ApplicationSidebar: React.FC = () => {
     setIsMobileMenuOpen(false);
   }, [currentPath]);
 
+  useEffect(() => {
+    if (!isCompact) {
+      setIsMobileMenuOpen(false);
+    }
+  }, [isCompact]);
+
   const handleNavigate = (url: string) => {
     setIsMobileMenuOpen(false);
     navigate(url);
@@ -297,15 +325,19 @@ export const ApplicationSidebar: React.FC = () => {
 
   const sidebarContent = (
     <aside
-      className={`relative z-40 flex h-dvh shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300 ease-in-out md:sticky md:top-0 ${
-        isMobile ? "w-full" : isSidebarCollapsed ? "w-20" : "w-64"
+      className={`relative z-40 flex shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300 ease-in-out lg:sticky lg:top-0 ${
+        isCompact
+          ? "h-full w-full"
+          : isSidebarCollapsed
+            ? "h-dvh w-20"
+            : "h-dvh w-64"
       }`}
     >
       {/* Sidebar Header */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
         <BrandMark showText={!isSidebarCollapsed} showSubtitle />
 
-        {!isMobile && (
+        {!isCompact && (
           <button
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
@@ -417,8 +449,8 @@ export const ApplicationSidebar: React.FC = () => {
 
   return (
     <>
-      {isMobile && (
-        <header className="sticky top-0 z-40 grid h-14 w-full shrink-0 grid-cols-3 items-center border-b border-sidebar-border bg-sidebar/90 px-3 backdrop-blur-md md:hidden">
+      {isCompact && (
+        <header className="sticky top-0 z-40 grid h-14 w-full shrink-0 grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 border-b border-sidebar-border bg-sidebar/90 px-3 backdrop-blur-md lg:hidden">
           <div className="flex items-center justify-start">
             <button
               type="button"
@@ -437,15 +469,15 @@ export const ApplicationSidebar: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center justify-center">
+          <div className="flex min-w-0 items-center justify-center">
             <BrandMark compact />
           </div>
 
-          <div className="flex items-center justify-end" />
+          <div aria-hidden="true" />
         </header>
       )}
 
-      {isMobile ? (
+      {isCompact ? (
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
           <SheetContent
             side="left"

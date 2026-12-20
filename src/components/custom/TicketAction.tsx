@@ -111,7 +111,7 @@ export function TicketActions({
             <CheckCircle2 className="w-3.5 h-3.5" />
             {acknowledgeMutation.isPending
               ? "Acknowledging..."
-              : "Claim & Acknowledge"}
+              : "Acknowledge Ticket"}
           </Button>
         </div>
       ) : isAcknowledged ? (
@@ -132,34 +132,41 @@ export function TicketActions({
               : "Mark as Completed"}
           </Button>
 
-          {!isAtMaxTeamLevel && (
-            <div className="grid grid-cols-2 gap-2 pt-0.5">
+          <div
+            className={`grid gap-2 pt-0.5 ${
+              isAtMaxTeamLevel ? "grid-cols-1" : "grid-cols-2"
+            }`}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              disabled={completeMutation.isPending}
+              onClick={() => {
+                setSelectedTeams([]);
+                setActionModal("forward");
+              }}
+              className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-muted dark:hover:bg-muted text-foreground"
+            >
+              <Share2 className="w-3.5 h-3.5 text-primary" />
+              Forward
+            </Button>
+
+            {!isAtMaxTeamLevel && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setSelectedTeams([]);
-                  setActionModal("forward");
-                }}
-                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-muted dark:hover:bg-muted text-foreground"
-              >
-                <Share2 className="w-3.5 h-3.5 text-primary" />
-                Forward
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
+                disabled={completeMutation.isPending}
                 onClick={() => {
                   setSelectedTeams([]);
                   setActionModal("escalate");
                 }}
-                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-destructive/10 dark:hover:bg-destructive/15 text-destructive hover:text-destructive"
+                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-warning/10 hover:border-warning/40 hover:text-foreground dark:hover:bg-warning/15 text-foreground"
               >
-                <TrendingUp className="w-3.5 h-3.5" />
+                <TrendingUp className="w-3.5 h-3.5 text-warning" />
                 Escalate
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       ) : null}
 
