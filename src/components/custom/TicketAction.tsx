@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -96,18 +94,19 @@ export function TicketActions({
     <>
       {canClaim ? (
         <div className="space-y-2.5">
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             You are eligible to claim this ticket. Acknowledge it to take
             ownership.
           </p>
           <Button
+            type="button"
             onClick={() =>
               acknowledgeMutation.mutate(ticketId, {
                 onSuccess: handleAfterSuccess,
               })
             }
             disabled={acknowledgeMutation.isPending}
-            className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-9 rounded-lg shadow-xs cursor-pointer"
+            className="w-full gap-1.5 bg-success hover:bg-success/90 text-primary-foreground dark:text-background font-medium text-xs h-9 rounded-lg shadow-xs"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             {acknowledgeMutation.isPending
@@ -118,13 +117,14 @@ export function TicketActions({
       ) : isAcknowledged ? (
         <div className="space-y-2.5">
           <Button
+            type="button"
             onClick={() =>
               completeMutation.mutate(ticketId, {
                 onSuccess: handleAfterSuccess,
               })
             }
             disabled={completeMutation.isPending}
-            className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-9 rounded-lg shadow-xs cursor-pointer"
+            className="w-full gap-1.5 bg-success hover:bg-success/90 text-primary-foreground dark:text-background font-medium text-xs h-9 rounded-lg shadow-xs"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             {completeMutation.isPending
@@ -135,23 +135,25 @@ export function TicketActions({
           {!isAtMaxTeamLevel && (
             <div className="grid grid-cols-2 gap-2 pt-0.5">
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => {
                   setSelectedTeams([]);
                   setActionModal("forward");
                 }}
-                className="gap-1.5 text-xs h-8 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-muted dark:hover:bg-muted text-foreground"
               >
-                <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                <Share2 className="w-3.5 h-3.5 text-primary" />
                 Forward
               </Button>
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => {
                   setSelectedTeams([]);
                   setActionModal("escalate");
                 }}
-                className="gap-1.5 text-xs h-8 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                className="gap-1.5 text-xs h-8 rounded-lg border-border bg-card dark:bg-card hover:bg-destructive/10 dark:hover:bg-destructive/15 text-destructive hover:text-destructive"
               >
                 <TrendingUp className="w-3.5 h-3.5" />
                 Escalate
@@ -180,4 +182,3 @@ export function TicketActions({
     </>
   );
 }
-

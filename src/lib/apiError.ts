@@ -16,8 +16,8 @@ export function getApiErrorMessage(
     }
 
     if (Array.isArray(data?.detail)) {
-      const messages = data.detail
-        .map((item: unknown) =>
+      const messages = (data.detail as unknown[])
+        .map((item) =>
           typeof item === "object" &&
           item !== null &&
           "msg" in item &&

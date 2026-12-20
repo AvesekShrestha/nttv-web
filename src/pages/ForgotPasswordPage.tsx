@@ -536,13 +536,12 @@ export function ForgotPasswordPage() {
             </p>
           </div>
           <Button
-            asChild
+            nativeButton={false}
+            render={<Link to="/login" />}
             className="h-11 w-full gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90"
           >
-            <Link to="/login">
-              <span>Back to sign in</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <span>Back to sign in</span>
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       )}
